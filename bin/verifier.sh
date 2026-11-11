@@ -45,4 +45,12 @@ for f in /app.css /app.js /sw.js /print.css /favicon.png /icon-192.png /logo-ico
     attend "$f" 200
 done
 
+echo "4. Fichiers non autorisés refusés"
+t="$APP/public/zz-verif-$$.php.bak"
+echo '<?php // test' > "$t"
+c=$(req "/$(basename "$t")")
+rm -f "$t"
+[ "$c" = 403 ] || [ "$c" = 404 ] || ko "un fichier .bak dans public/ répond $c au lieu de 403 ou 404"
+ok "un fichier .bak dans public/ répond $c"
+
 echo "Tout est beau."
