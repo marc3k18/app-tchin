@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 /* Lexie, la barmaide : conversation avec Gemini. */
 
+const LEXIE_BUDGET = 45;      // secondes au total pour tous les essais (Cloudflare coupe à 100 s)
+const LEXIE_ESSAI_MIN = 8;    // on ne lance pas un essai s'il reste moins que ça
+
 function lexie_name(): string
 {
     return setting('barmaide_nom') ?: 'Lexie';
@@ -102,19 +105,24 @@ function lexie_reply(array $history, string $msg, bool $onlyStock = false, bool 
     // Plan B : si le modèle principal est surchargé ou trop lent, on passe au modèle léger
     $clean = fn(string $m): string => (string)preg_replace('~[^a-z0-9.\-]~', '', strtolower(trim($m)));   // va dans l'URL de l'API
     $models = array_values(array_unique(array_filter([$clean(cfg('gemini_model', 'GEMINI_MODEL', 'gemini-3.5-flash')), $clean((string)conf('gemini_fallback'))])));
+    // Budget total : tous les essais, tous modèles confondus, tiennent dans LEXIE_BUDGET secondes.
+    $fin = microtime(true) + LEXIE_BUDGET;
+    $r = ['code' => 0, 'body' => null];
     foreach ($models as $n => $model) {
         $gc = ['responseMimeType' => 'application/json', 'responseSchema' => lexie_schema(), 'temperature' => (float)conf('lexie_temperature')];
         if (!str_contains($model, 'lite')) $gc['thinkingConfig'] = ['thinkingLevel' => 'low'];
         // 2e essai sur le même modèle si Google est surchargé (pas si le délai a expiré)
         for ($essai = 1; $essai <= 2; $essai++) {
+            $reste = (int)floor($fin - microtime(true));
+            if ($reste < LEXIE_ESSAI_MIN) { error_log("Tchin Lexie : budget de " . LEXIE_BUDGET . " s épuisé avant $model essai $essai"); break 2; }
             $r = http_request("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent", [
                 'headers' => ['x-goog-api-key: ' . cfg('gemini_key', 'GEMINI_API_KEY')],
                 'json' => ['systemInstruction' => ['parts' => [['text' => $system]]], 'contents' => $contents, 'generationConfig' => $gc],
-                'timeout' => $n === 0 && count($models) > 1 ? (int)conf('gemini_delai') : 40,
+                'timeout' => min($reste, $n === 0 && count($models) > 1 ? (int)conf('gemini_delai') : 40),
             ]);
             if ($r['code'] === 200) break 2;
             error_log("Tchin Lexie $model essai $essai HTTP " . $r['code'] . ' ' . substr((string)$r['body'], 0, 200));
-            if ($essai === 1 && in_array($r['code'], [429, 500, 503], true)) { sleep(2); continue; }
+            if ($essai === 1 && in_array($r['code'], [429, 500, 503], true) && $fin - microtime(true) >= LEXIE_ESSAI_MIN + 2) { sleep(2); continue; }
             break;
         }
     }

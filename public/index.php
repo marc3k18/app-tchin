@@ -748,11 +748,16 @@ if ($path === '/lexie' && $post) {
     // Invité : le compteur suit le lien invité (son jeton), pas la session. Rouvrir le lien ne le remet donc pas à zéro.
     $qk = $guest ? 'g' . substr(hash('sha256', (string)($_SESSION['guest']['tok'] ?? '')), 0, 19) : 'lexie';
     if (!quota_ok($uid, $qk, $guest ? (int)conf('invite_lexie_h') : (int)conf('quota_lexie'))) json_out(['error' => 'Doucement, réessaie dans quelques minutes.'], 429);
-    $msg = trim(mb_substr((string)(json_in()['msg'] ?? ''), 0, (int)conf('lexie_msg_max')));
+    $in = json_in();
+    $msg = trim(mb_substr((string)($in['msg'] ?? ''), 0, (int)conf('lexie_msg_max')));
     if ($msg === '') json_out(['error' => 'Écris-moi quelque chose!'], 400);
-    $hist = $_SESSION['lexie'] ?? [];
-    $res = lexie_reply($hist, $msg, !empty(json_in()['stock']), $guest);
+    // On libère la session pendant l'appel à Gemini : les autres pages de l'usager ne restent pas bloquées.
+    session_write_close();
+    $res = lexie_reply($_SESSION['lexie'] ?? [], $msg, !empty($in['stock']), $guest);
     if (!$res) json_out(['error' => lexie_name() . ' est débordée, réessaie dans un instant.'], 502);
+    // On rouvre la session et on relit l'historique : il a pu changer pendant l'attente (ex. « Nouvelle conversation »).
+    session_start();
+    $hist = $_SESSION['lexie'] ?? [];
     $hist[] = ['role' => 'user', 'text' => $msg];
     $summary = $res['message'];
     if ($res['cocktails']) $summary .= ' (Recettes proposées : ' . implode(', ', array_column($res['cocktails'], 'nom')) . ')';
