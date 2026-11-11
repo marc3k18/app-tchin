@@ -1,12 +1,28 @@
 <?php
 declare(strict_types=1);
 
-const APP_VERSION = '1.17.4';
+const APP_VERSION = '1.18.0';
 
 /** Journal des changements, la version la plus récente en premier. */
 function changelog(): array
 {
     return [
+        ['1.18.0', '2026-11-11', [
+            'Sécurité : ajouter ou retirer une clé d\'accès, désactiver le mot de passe ou changer quelque chose dans l\'administration redemande ton mot de passe ou ta clé si ta connexion date de plus de 10 minutes. Le délai se règle dans l\'administration.',
+            'Prix payé : « 24,95 » avec une virgule est accepté, avec ou sans $. Un prix invalide affiche un message au lieu d\'être ignoré en silence.',
+            'Lexie : pendant qu\'elle réfléchit, les autres pages ne gèlent plus. Si Google est trop lent, elle abandonne après 45 secondes au lieu de te faire attendre deux minutes.',
+            'Invités : la limite de messages à Lexie est par lien invité. Rouvrir le lien ne la remet plus à zéro.',
+            'Erreurs : une page « Oups » simple au lieu d\'une page blanche. Un texte trop long est coupé au lieu de tout bloquer.',
+            'Quantités : deux « −1 » touchés en même temps ne peuvent plus descendre sous zéro.',
+            'Le maximum de bouteilles par ajout, la durée du lien invité, la longueur des messages à Lexie et les « bouteilles oubliées » suivent maintenant les réglages de l\'administration. L\'ajout sans la SAQ respecte aussi le maximum.',
+            'Boutons cachés : « Fermer la caméra », « Tester » et compagnie n\'apparaissent plus quand ils ne servent à rien.',
+            'Bouteilles du même nom : une petite ligne grise (format, couleur ou type) les distingue dans le Bar, les Favoris et la recherche.',
+            'Stats et fiches : les courbes ne transforment plus une variation de quelques sous en grosse montée.',
+            'Stats : l\'écart avec le prix SAQ compare des bouteilles pleines des deux côtés. Ce qui a été bu ne compte plus comme une perte.',
+            'Mon compte : le titre en haut et un ordre plus logique (clés d\'accès, mot de passe, Lexie, lien invité, notifications, installation, déconnexion).',
+            'Administration : la liste des usagers est lisible sur téléphone et le bouton « Choisir un fichier » suit le thème sombre.',
+            'Barmaide : un fondu à droite montre qu\'il reste d\'autres suggestions à faire glisser. Fiche : un seul bouton Lexie, dans la barre du bas. Bar : moins d\'espace entre les familles.',
+        ]],
         ['1.17.4', '2026-11-10', [
             'Lexie : quand « Seulement ce que j\'ai » est décoché, elle donne la vraie recette originale quand on la demande, même s\'il manque des ingrédients.',
         ]],
