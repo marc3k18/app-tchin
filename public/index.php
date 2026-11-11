@@ -1,6 +1,23 @@
 <?php
 declare(strict_types=1);
 
+/* ================= Santé (Uptime Kuma) =================
+ * Avant tout le reste : aucune session, aucun cookie. Le chargement de bootstrap.php
+ * lit déjà la base, donc il est dans le try pour répondre 503 si MariaDB ne répond pas. */
+if ((rtrim((string)parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/') ?: '/') === '/sante') {
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Cache-Control: no-store');
+    try {
+        require __DIR__ . '/../src/bootstrap.php';
+        $ok = (int)db()->query('SELECT 1')->fetchColumn() === 1;
+    } catch (Throwable $ex) {
+        error_log('Tchin /sante : ' . $ex->getMessage());
+        $ok = false;
+    }
+    http_response_code($ok ? 200 : 503);
+    exit($ok ? 'ok' : 'base de données injoignable');
+}
+
 require __DIR__ . '/../src/bootstrap.php';
 require __DIR__ . '/../src/saq.php';
 require __DIR__ . '/../src/gemini.php';
