@@ -1,0 +1,277 @@
+<?php
+declare(strict_types=1);
+
+const APP_ROOT = '/var/www/tchin';
+const PHOTO_DIR = APP_ROOT . '/storage/photos';
+const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36';
+
+date_default_timezone_set('America/Toronto');
+
+function env(string $k, ?string $d = null): ?string
+{
+    static $e = null;
+    if ($e === null) {
+        $e = [];
+        foreach (file('/etc/tchin/tchin.env', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $l) {
+            if ($l === '' || $l[0] === '#' || !str_contains($l, '=')) continue;
+            [$a, $b] = explode('=', $l, 2);
+            $e[trim($a)] = trim($b);
+        }
+    }
+    return $e[$k] ?? $d;
+}
+
+function db(): PDO
+{
+    static $p = null;
+    if ($p === null) {
+        $p = new PDO(
+            'mysql:host=' . env('DB_HOST') . ';dbname=' . env('DB_NAME') . ';charset=utf8mb4',
+            env('DB_USER'), env('DB_PASS'),
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false]
+        );
+    }
+    return $p;
+}
+
+function q(string $sql, array $args = []): PDOStatement
+{
+    $s = db()->prepare($sql);
+    $s->execute($args);
+    return $s;
+}
+
+function setting(string $k, ?string $set = null): string
+{
+    if ($set !== null) {
+        q('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [$k, $set]);
+        return $set;
+    }
+    return (string)(q('SELECT v FROM settings WHERE k = ?', [$k])->fetchColumn() ?: '');
+}
+
+function e(mixed $s): string
+{
+    return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function money(mixed $v): string
+{
+    return $v === null || $v === '' ? '' : number_format((float)$v, 2, ',', ' ') . "\u{202F}$";
+}
+
+function client_ip(): string
+{
+    return $_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+}
+
+function redirect(string $to): never
+{
+    header('Location: ' . $to);
+    exit;
+}
+
+function flash(?string $msg = null): ?string
+{
+    if ($msg !== null) { $_SESSION['flash'] = $msg; return null; }
+    $m = $_SESSION['flash'] ?? null;
+    unset($_SESSION['flash']);
+    return $m;
+}
+
+/* ---------- HTTP ---------- */
+
+function http_request(string $url, array $opt = []): array
+{
+    $ch = curl_init($url);
+    $headers = $opt['headers'] ?? [];
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_MAXREDIRS => 3,
+        CURLOPT_CONNECTTIMEOUT => 8,
+        CURLOPT_TIMEOUT => $opt['timeout'] ?? 20,
+        CURLOPT_USERAGENT => $opt['ua'] ?? UA,
+        CURLOPT_ENCODING => '',
+        CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+        CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+    ]);
+    if (isset($opt['json'])) {
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($opt['json'], JSON_UNESCAPED_UNICODE));
+        $headers[] = 'Content-Type: application/json';
+    } elseif (isset($opt['form'])) {
+        curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($opt['form']));
+    }
+    curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+    $body = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    $type = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+    curl_close($ch);
+    return ['code' => $code, 'body' => $body === false ? null : $body, 'type' => $type];
+}
+
+/* ---------- Session et sécurité ---------- */
+
+function start_session(): void
+{
+    session_name('__Host-tchin');
+    $life = 86400 * (int)conf('session_jours');
+    session_set_cookie_params(['lifetime' => $life, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.gc_maxlifetime', (string)$life);
+    session_start();
+}
+
+function csrf(): string
+{
+    if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    return $_SESSION['csrf'];
+}
+
+function csrf_field(): string
+{
+    return '<input type="hidden" name="_csrf" value="' . csrf() . '">';
+}
+
+function check_csrf(): void
+{
+    $t = $_POST['_csrf'] ?? $_SERVER['HTTP_X_CSRF'] ?? '';
+    $s = $_SESSION['csrf'] ?? '';
+    if (!is_string($t) || $t === '' || $s === '' || !hash_equals($s, $t)) {
+        http_response_code(400);
+        exit('Jeton de sécurité invalide. Recharge la page.');
+    }
+}
+
+function user(): ?array
+{
+    static $u = false;
+    if ($u === false) {
+        $u = empty($_SESSION['uid']) ? null : (q('SELECT id, username, is_admin, session_v, display_name, gender FROM users WHERE id = ?', [$_SESSION['uid']])->fetch() ?: null);
+        // Session périmée : mot de passe ou clés changés depuis la connexion
+        if ($u && (int)($_SESSION['sv'] ?? 1) !== (int)$u['session_v']) $u = null;
+    }
+    return $u;
+}
+
+/** Invalide toutes les autres sessions de l'usager (la session courante reste valide si c'est lui). */
+function bump_sessions(int $uid): void
+{
+    q('UPDATE users SET session_v = session_v + 1 WHERE id = ?', [$uid]);
+    if ((int)($_SESSION['uid'] ?? 0) === $uid) {
+        $_SESSION['sv'] = (int)q('SELECT session_v FROM users WHERE id = ?', [$uid])->fetchColumn();
+    }
+}
+
+/** Ouvre la session d'un usager après une connexion réussie. */
+function login_as(int $uid): void
+{
+    session_regenerate_id(true);
+    $_SESSION['uid'] = $uid;
+    $_SESSION['sv'] = (int)q('SELECT session_v FROM users WHERE id = ?', [$uid])->fetchColumn();
+    unset($_SESSION['guest']);
+}
+
+/** Compteur horaire par usager. Retourne false si la limite est dépassée. */
+function quota_ok(int $uid, string $k, int $max): bool
+{
+    $h = date('Y-m-d H:00:00');
+    q('INSERT INTO quota (user_id, k, h, n) VALUES (?, ?, ?, 1) ON DUPLICATE KEY UPDATE n = n + 1', [$uid, $k, $h]);
+    if (random_int(1, 50) === 1) q('DELETE FROM quota WHERE h < NOW() - INTERVAL 2 DAY');
+    return (int)q('SELECT n FROM quota WHERE user_id = ? AND k = ? AND h = ?', [$uid, $k, $h])->fetchColumn() <= $max;
+}
+
+function require_login(): void
+{
+    if (!user()) redirect('/login');
+}
+
+function turnstile_ok(string $token): bool
+{
+    if ($token === '') return false;
+    $r = http_request('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
+        'form' => ['secret' => env('TURNSTILE_SECRET'), 'response' => $token, 'remoteip' => client_ip()],
+        'timeout' => 10,
+    ]);
+    $j = json_decode((string)$r['body'], true);
+    return ($j['success'] ?? false) === true;
+}
+
+/** Nombre de fois que le mot de passe apparaît dans des fuites (Have I Been Pwned, k-anonymat). -1 si inconnu. */
+function pwned_count(string $pw): int
+{
+    $h = strtoupper(sha1($pw));
+    $r = http_request('https://api.pwnedpasswords.com/range/' . substr($h, 0, 5), ['headers' => ['Add-Padding: true'], 'timeout' => 8]);
+    if ($r['code'] !== 200 || $r['body'] === null) return -1;
+    foreach (explode("\n", $r['body']) as $line) {
+        $p = explode(':', trim($line));
+        if (count($p) === 2 && $p[0] === substr($h, 5)) return (int)$p[1];
+    }
+    return 0;
+}
+
+function password_problem(string $pw, string $username = ''): ?string
+{
+    $min = (int)conf('mdp_min');
+    if (mb_strlen($pw) < $min) return "Le mot de passe doit avoir au moins $min caractères.";
+    if ($username !== '' && stripos($pw, $username) !== false) return 'Le mot de passe ne doit pas contenir le nom d\'usager.';
+    $n = pwned_count($pw);
+    if ($n > 0) return 'Ce mot de passe apparaît ' . number_format($n, 0, ',', ' ') . ' fois dans des fuites connues. Choisis-en un autre.';
+    if ($n < 0) return 'Impossible de vérifier le mot de passe contre les fuites pour l\'instant. Réessaie dans un moment.';
+    return null;
+}
+
+
+function too_many_attempts(string $username): bool
+{
+    $w = 'SELECT COUNT(*) FROM login_attempts WHERE ok = 0 AND at > NOW() - INTERVAL ' . LOCK_MINUTES . ' MINUTE AND ';
+    if ((int)q($w . 'ip = ?', [client_ip()])->fetchColumn() >= MAX_ATTEMPTS) return true;
+    return $username !== '' && (int)q($w . 'username = ?', [$username])->fetchColumn() >= MAX_ATTEMPTS_USER;
+}
+
+function record_attempt(string $username, bool $ok): void
+{
+    q('INSERT INTO login_attempts (ip, username, ok) VALUES (?, ?, ?)', [client_ip(), mb_substr($username, 0, 60), $ok ? 1 : 0]);
+    q('DELETE FROM login_attempts WHERE at < NOW() - INTERVAL ' . (int)conf('journal_jours') . ' DAY');
+}
+
+/** En-tête ajouté par Cloudflare quand les identifiants envoyés apparaissent dans une fuite connue. */
+function cf_leaked(): bool
+{
+    $v = $_SERVER['HTTP_EXPOSED_CREDENTIAL_CHECK'] ?? '';
+    return $v !== '' && $v !== '0';
+}
+
+function hash_pw(string $pw): string
+{
+    return password_hash($pw, PASSWORD_ARGON2ID);
+}
+
+/** Réglage modifiable dans l'administration, sinon valeur du fichier d'environnement. */
+function cfg(string $setting, string $envKey, string $default = ''): string
+{
+    $v = setting($setting);
+    return $v !== '' ? $v : (string)env($envKey, $default);
+}
+
+const MAX_USERS = 10;
+
+function require_admin(): void
+{
+    require_login();
+    if (empty(user()['is_admin'])) { http_response_code(403); exit('Accès réservé à l\'administration.'); }
+}
+
+require __DIR__ . '/config.php';
+define('MAX_ATTEMPTS', (int)conf('max_tentatives'));
+define('MAX_ATTEMPTS_USER', (int)conf('max_tentatives_usager'));
+define('LOCK_MINUTES', (int)conf('blocage_min'));
+
+/** Prénom de l'usager connecté, pour Lexie. */
+function user_display(?array $u = null): string
+{
+    $u ??= user();
+    if (!$u) return '';
+    $n = trim((string)($u['display_name'] ?? ''));
+    return $n !== '' ? $n : (string)$u['username'];
+}
