@@ -12,6 +12,31 @@ function logo_full(): string
         . '<img class="logo-word" src="/logo-tchin.png?v=3" width="220" alt="Tchin">';
 }
 
+/** Bouteilles affichées qui portent le même nom : ce qui les distingue, par id.
+ * Le format d'abord; sinon la couleur ou le sous-type, le premier qui les sépare toutes. */
+function twin_labels(array $rows): array
+{
+    $by = [];
+    foreach ($rows as $b) $by[mb_strtolower(trim((string)$b['name']))][] = $b;
+    $out = [];
+    foreach ($by as $list) {
+        if (count($list) < 2) continue;
+        foreach (['format', 'color', 'subtype'] as $f) {
+            $vals = array_map(fn($b) => trim((string)($b[$f] ?? '')), $list);
+            if (!in_array('', $vals, true) && count(array_unique(array_map('mb_strtolower', $vals))) === count($vals)) {
+                foreach ($list as $i => $b) $out[(int)$b['id']] = $vals[$i];
+                continue 2;
+            }
+        }
+        // Rien ne les sépare toutes : on montre ce qu'on a
+        foreach ($list as $b) {
+            $v = implode(' · ', array_filter([trim((string)($b['format'] ?? '')), trim((string)($b['color'] ?? ''))]));
+            if ($v !== '') $out[(int)$b['id']] = $v;
+        }
+    }
+    return $out;
+}
+
 function send_security_headers(): void
 {
     header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https://www.saq.com; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");

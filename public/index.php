@@ -402,18 +402,20 @@ if ($path === '/') {
             'tout' => 'Ton bar est vide.',
         ][$show] . '</p>';
     }
+    $twins = twin_labels($rows);
     foreach ($groups as $g => $list) {
         $h .= '<section class="vt-group"><h2 class="group">' . e($g) . ' <span class="muted">' . count($list) . '</span></h2><div class="vitrine">';
         foreach ($list as $b) {
             $qty = (int)$b['qty'];
             $badges = ($qty > 1 ? '<span class="vt-n">×' . $qty . '</span>' : '') . ($qty <= 0 ? '<span class="vt-n dry">à sec</span>' : '');
             $flags = (!$guest && $b['promo_price'] !== null ? '<span class="vt-f promo" title="En promo">🏷️</span>' : '') . (taste_tag($b) ? '<span class="vt-f" title="À goûter">⏳</span>' : '');
-            $h .= '<a class="tile' . ($qty <= 0 ? ' dry' : '') . '" href="/b/' . $b['id'] . '" data-name="' . e(mb_strtolower($b['name'] . ' ' . $b['family'] . ' ' . $b['subtype'])) . '">'
+            $h .= '<a class="tile' . ($qty <= 0 ? ' dry' : '') . '" href="/b/' . $b['id'] . '" data-name="' . e(mb_strtolower($b['name'] . ' ' . $b['family'] . ' ' . $b['subtype'] . ' ' . ($twins[(int)$b['id']] ?? ''))) . '">'
                 . '<span class="vt-ph"><img src="' . photo_url($b) . '" alt="" loading="lazy">' . $badges
                 . ($flags ? '<span class="vt-flags">' . $flags . '</span>' : '')
                 . ($b['level'] !== null ? '<span class="vt-lvl">' . level_ico((int)$b['level']) . '</span>' : '')
                 . ($b['rating'] !== null ? '<span class="vt-stars">' . stars((int)$b['rating']) . '</span>' : '') . '</span>'
-                . '<span class="vt-nm">' . e($b['name']) . '</span></a>';
+                . '<span class="vt-nm">' . e($b['name']) . '</span>'
+                . (isset($twins[(int)$b['id']]) ? '<span class="vt-sub">' . e($twins[(int)$b['id']]) . '</span>' : '') . '</a>';
         }
         $h .= '</div></section>';
     }
@@ -467,12 +469,14 @@ if ($path === '/recherche' && !$guest) {
     $t = trim(mb_substr((string)($_GET['q'] ?? ''), 0, 60));
     if (mb_strlen($t) < 2) json_out(['bottles' => [], 'cocktails' => []]);
     $like = '%' . addcslashes($t, '%_\\') . '%';
-    $bs = q('SELECT id, name, family, format, qty, image, rating FROM bottles
+    $bs = q('SELECT id, name, family, format, color, subtype, qty, image, rating FROM bottles
              WHERE name LIKE ? OR family LIKE ? OR subtype LIKE ? OR producer LIKE ? OR country LIKE ? OR notes LIKE ? OR saq_code = ? OR cup = ?
              ORDER BY qty > 0 DESC, name LIMIT ' . (int)conf('resultats_bouteilles'), [$like, $like, $like, $like, $like, $like, $t, $t])->fetchAll();
     $cs = q('SELECT id, title FROM recipes WHERE (liked IS NULL OR liked = 1) AND (title LIKE ? OR body LIKE ?) ORDER BY title LIMIT ' . (int)conf('resultats_cocktails'), [$like, $like])->fetchAll();
+    $tw = twin_labels($bs);
     json_out([
-        'bottles' => array_map(fn($b) => ['url' => '/b/' . $b['id'], 'name' => $b['name'], 'sub' => implode(' · ', array_filter([$b['family'], $b['format'], (int)$b['qty'] > 0 ? (int)$b['qty'] . ' au bar' : 'à sec'])), 'photo' => photo_url($b), 'stars' => (int)$b['rating']], $bs),
+        'bottles' => array_map(fn($b) => ['url' => '/b/' . $b['id'], 'name' => $b['name'], 'sub' => implode(' · ', array_filter([$b['family'], $b['format'],
+            ($tw[(int)$b['id']] ?? '') !== (string)$b['format'] ? ($tw[(int)$b['id']] ?? '') : '', (int)$b['qty'] > 0 ? (int)$b['qty'] . ' au bar' : 'à sec'])), 'photo' => photo_url($b), 'stars' => (int)$b['rating']], $bs),
         'cocktails' => array_map(fn($c) => ['url' => '/favoris#c' . $c['id'], 'name' => $c['title']], $cs),
     ]);
 }
@@ -832,9 +836,11 @@ if ($path === '/favoris' || $path === '/favoris/imprimer') {
     if (!$fav) $h .= '<p class="muted">Donne 4 ou 5 étoiles à une bouteille pour la retrouver ici.</p>';
     else {
         $h .= '<div class="grid">';
+        $twins = twin_labels($fav);
         foreach ($fav as $b) {
             $h .= '<div class="bottle card"><a href="/b/' . $b['id'] . '" class="ph"><img src="' . photo_url($b) . '" alt="" loading="lazy"></a>'
                 . '<div class="info"><a href="/b/' . $b['id'] . '" class="nm">' . e($b['name']) . '</a>'
+                . (isset($twins[(int)$b['id']]) ? '<span class="twin">' . e($twins[(int)$b['id']]) . '</span>' : '')
                 . '<div class="muted small">' . ((int)$b['qty'] > 0 ? (int)$b['qty'] . ' au bar' : 'à sec') . ($b['saq_price'] ? ' · ' . money($b['saq_price']) : '') . '</div>'
                 . stars($b['rating'] !== null ? (int)$b['rating'] : null) . '</div></div>';
         }
