@@ -77,6 +77,13 @@ function clip(mixed $s, int $max): ?string
     return $t === '' ? null : mb_substr($t, 0, $max);
 }
 
+/** Durée en mois, pour une phrase « depuis plus ... » : d'un an, de 2 ans, d'un mois, de 18 mois. */
+function duree_mois(int $m): string
+{
+    if ($m % 12 === 0) return $m === 12 ? 'd\'un an' : 'de ' . ($m / 12) . ' ans';
+    return $m === 1 ? 'd\'un mois' : 'de ' . $m . ' mois';
+}
+
 function e(mixed $s): string
 {
     return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');

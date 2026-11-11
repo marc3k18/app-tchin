@@ -539,16 +539,17 @@ if ($path === '/ajouter') {
         $name = trim((string)($_POST['name'] ?? ''));
         $paid = (string)($_POST['price_paid'] ?? '');
         $paidV = parse_price($paid);
+        $qty = max(1, min((int)conf('qty_max'), (int)($_POST['qty'] ?? 1)));
         if ($name === '') $err = 'Il faut au moins un nom.';
         elseif ($paidV === false) $err = price_error($paid);
         else {
             q('INSERT INTO bottles (name, family, format, alcohol, price_paid, qty) VALUES (?,?,?,?,?,?)', [
                 clip($name, 200), clip($_POST['family'] ?? '', 80), clip($_POST['format'] ?? '', 40),
-                clip($_POST['alcohol'] ?? '', 20), $paidV, max(1, (int)($_POST['qty'] ?? 1)),
+                clip($_POST['alcohol'] ?? '', 20), $paidV, $qty,
             ]);
             $id = (int)db()->lastInsertId();
             q('UPDATE bottles SET threshold = ? WHERE id = ?', [(int)conf('seuil_defaut'), $id]);
-            q('INSERT INTO movements (bottle_id, delta, unit_price) VALUES (?, ?, ?)', [$id, max(1, (int)($_POST['qty'] ?? 1)), $paidV]);
+            q('INSERT INTO movements (bottle_id, delta, unit_price) VALUES (?, ?, ?)', [$id, $qty, $paidV]);
             redirect('/b/' . $id);
         }
     }
@@ -574,14 +575,14 @@ if ($path === '/ajouter') {
         . '<section class="card"><h2>Lien ou code SAQ</h2>'
         . '<form method="post" class="addform">' . csrf_field() . '<input type="hidden" name="mode" value="saq">'
         . '<label>Colle le lien ou tape le code<input name="lien" value="' . e($val) . '" placeholder="https://www.saq.com/fr/15392692 ou 15392692" required></label>'
-        . '<div class="row"><label>Quantité<input type="number" name="qty" value="1" min="1" max="48"></label>'
+        . '<div class="row"><label>Quantité<input type="number" name="qty" value="1" min="1" max="' . (int)conf('qty_max') . '"></label>'
         . '<label>Prix payé (facultatif)<input name="price_paid" inputmode="decimal" placeholder="prix SAQ"></label></div>'
         . '<button class="btn">Chercher à la SAQ et ajouter</button></form>'
         . '<p class="muted small">Astuce : dans l\'app SAQ, touche Partager puis Tchin.</p></section>' . $sh
         . '<details class="card"><summary>Ajouter sans la SAQ</summary><form method="post">' . csrf_field() . '<input type="hidden" name="mode" value="manuel">'
         . '<label>Nom<input name="name" maxlength="200" required></label><div class="row"><label>Type<input name="family" maxlength="80" placeholder="Rhum, Gin, Vin rouge…"></label>'
         . '<label>Format<input name="format" maxlength="40" placeholder="750 ml"></label></div><div class="row"><label>Degré<input name="alcohol" maxlength="20" placeholder="40 %"></label>'
-        . '<label>Quantité<input type="number" name="qty" value="1" min="1"></label><label>Prix payé<input name="price_paid" inputmode="decimal"></label></div>'
+        . '<label>Quantité<input type="number" name="qty" value="1" min="1" max="' . (int)conf('qty_max') . '"></label><label>Prix payé<input name="price_paid" inputmode="decimal"></label></div>'
         . '<button class="btn ghost">Ajouter</button></form></details>', '/ajouter');
 }
 
@@ -790,7 +791,7 @@ if ($path === '/cocktails') {
         }, explode("\n", (string)conf('lexie_chips')))) . '</div>'
         . '<div class="toggles"><label class="onlystock"><input type="checkbox" id="only-stock"' . (conf('lexie_stock_defaut') ? ' checked' : '') . '><span>Seulement ce que j\'ai</span></label>'
         . '<label class="onlystock" id="auto-voice-wrap" hidden><input type="checkbox" id="auto-voice"><span>🔊 Lexie parle</span></label></div>'
-        . '<form class="composer" id="composer"><input id="say" autocomplete="off" maxlength="500" placeholder="Dis-moi ce qui te tente…"><button class="send" aria-label="Envoyer">➤</button></form>'
+        . '<form class="composer" id="composer"><input id="say" autocomplete="off" maxlength="' . (int)conf('lexie_msg_max') . '" placeholder="Dis-moi ce qui te tente…"><button class="send" aria-label="Envoyer">➤</button></form>'
         . (!empty($_SESSION['lexie']) ? '<form method="post" action="/lexie/nouveau" class="center spaced">' . csrf_field() . '<button class="btn small ghost">Nouvelle conversation</button></form>' : '')
         . ($guest ? '' : kitchen_editor());
     page($nom, $h, '/cocktails');
@@ -875,7 +876,7 @@ if ($path === '/stats') {
     foreach ($years as $y) $h .= '<tr><td>' . (int)$y['y'] . '</td><td>' . (int)$y['achats'] . '</td><td>' . money($y['depense']) . '</td><td>' . (int)$y['bues'] . '</td></tr>';
     $h .= '</table></section><section class="card"><h2>Les plus populaires</h2><ol>';
     foreach ($top as $t) $h .= '<li><a href="/b/' . $t['id'] . '">' . e($t['name']) . '</a> (' . (int)$t['n'] . ')</li>';
-    $h .= '</ol></section><section class="card"><h2>Bouteilles oubliées</h2>' . ($old ? '<ul>' : '<p class="muted">Aucune bouteille qui dort depuis plus d\'un an.</p>');
+    $h .= '</ol></section><section class="card"><h2>Bouteilles oubliées</h2>' . ($old ? '<ul>' : '<p class="muted">Aucune bouteille qui dort depuis plus ' . duree_mois((int)conf('oubliee_mois')) . '.</p>');
     foreach ($old as $o) $h .= '<li><a href="/b/' . $o['id'] . '">' . e($o['name']) . '</a> <span class="muted small">depuis ' . e(date('Y-m-d', strtotime($o['last_moved_at']))) . '</span></li>';
     page('Stats', $h . ($old ? '</ul>' : '') . '</section>', '/stats');
 }
@@ -955,7 +956,7 @@ if ($path === '/compte') {
         . ($inv ? '<div class="row"><input id="inv-link" readonly value="https://tchin.kaifi.ca/invite/' . e($inv['guest_token']) . '"><button type="button" class="btn small" data-copy="#inv-link">Copier</button></div>'
             . '<p class="muted small">Valide jusqu\'au ' . e(substr($inv['guest_until'], 0, 16)) . '.</p>'
             . '<form method="post" action="/compte/invite/revoquer">' . csrf_field() . '<button class="btn small ghost">Révoquer</button></form>'
-          : '<form method="post" action="/compte/invite">' . csrf_field() . '<button class="btn">Créer un lien invité (24 h)</button></form>')
+          : '<form method="post" action="/compte/invite">' . csrf_field() . '<button class="btn">Créer un lien invité (' . (int)conf('invite_duree_h') . ' h)</button></form>')
         . '</section>';
     $kh = '<section class="card narrow" id="notif" data-key="' . e(vapid_public()) . '"><h2>🔔 Notifications</h2>'
         . '<p class="muted small">Une alerte sur ce téléphone quand une bouteille que tu aimes ou qui est à sec tombe en promo à la SAQ.</p>'
