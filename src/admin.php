@@ -75,7 +75,7 @@ if ($post) {
         $info = @getimagesize($up['tmp_name']);
         $ext = [IMAGETYPE_GIF => 'gif', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_WEBP => 'webp'][$info[2] ?? 0] ?? null;
         if (!$ext) { flash('Format non accepté. Utilise un GIF, JPEG, PNG ou WebP.'); redirect('/admin'); }
-        if ($info[0] * $info[1] > 25_000_000) { flash('Image trop grande (25 mégapixels maximum).'); redirect('/admin'); }
+        if ($info[0] * $info[1] > 12_000_000) { flash('Image trop grande (12 mégapixels maximum).'); redirect('/admin'); }
         $name = 'barmaide.' . $ext;
         if ($ext === 'gif') {
             move_uploaded_file($up['tmp_name'], APP_ROOT . '/storage/' . $name);   // garde l'animation

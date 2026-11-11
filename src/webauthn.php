@@ -20,8 +20,11 @@ function b64u_dec(string $s): string
 
 /* ---------- CBOR (le minimum utile pour WebAuthn) ---------- */
 
-function cbor_decode(string $d, int &$o = 0): mixed
+const CBOR_MAX_DEPTH = 8;   // WebAuthn n'imbrique jamais plus de 3 ou 4 niveaux
+
+function cbor_decode(string $d, int &$o = 0, int $depth = 0): mixed
 {
+    if ($depth > CBOR_MAX_DEPTH) throw new RuntimeException('CBOR trop profond');
     if ($o >= strlen($d)) throw new RuntimeException('CBOR tronqué');
     $ib = ord($d[$o++]);
     $mt = $ib >> 5;
@@ -38,9 +41,15 @@ function cbor_decode(string $d, int &$o = 0): mixed
             if ($o + $len > strlen($d)) throw new RuntimeException('CBOR tronqué');
             $v = substr($d, $o, $len); $o += $len; return $v;
         case 4:
-            $a = []; for ($i = 0; $i < $len; $i++) $a[] = cbor_decode($d, $o); return $a;
+            $a = []; for ($i = 0; $i < $len; $i++) $a[] = cbor_decode($d, $o, $depth + 1); return $a;
         case 5:
-            $m = []; for ($i = 0; $i < $len; $i++) { $k = cbor_decode($d, $o); $m[$k] = cbor_decode($d, $o); } return $m;
+            $m = [];
+            for ($i = 0; $i < $len; $i++) {
+                $k = cbor_decode($d, $o, $depth + 1);
+                if (!is_int($k) && !is_string($k)) throw new RuntimeException('CBOR clé de map invalide');
+                $m[$k] = cbor_decode($d, $o, $depth + 1);
+            }
+            return $m;
     }
     throw new RuntimeException('CBOR type non géré');
 }

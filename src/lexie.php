@@ -100,7 +100,8 @@ function lexie_reply(array $history, string $msg, bool $onlyStock = false, bool 
     $contents[] = ['role' => 'user', 'parts' => [['text' => $msg]]];
 
     // Plan B : si le modèle principal est surchargé ou trop lent, on passe au modèle léger
-    $models = array_values(array_unique(array_filter([cfg('gemini_model', 'GEMINI_MODEL', 'gemini-3.5-flash'), trim((string)conf('gemini_fallback'))])));
+    $clean = fn(string $m): string => (string)preg_replace('~[^a-z0-9.\-]~', '', strtolower(trim($m)));   // va dans l'URL de l'API
+    $models = array_values(array_unique(array_filter([$clean(cfg('gemini_model', 'GEMINI_MODEL', 'gemini-3.5-flash')), $clean((string)conf('gemini_fallback'))])));
     foreach ($models as $n => $model) {
         $gc = ['responseMimeType' => 'application/json', 'responseSchema' => lexie_schema(), 'temperature' => (float)conf('lexie_temperature')];
         if (!str_contains($model, 'lite')) $gc['thinkingConfig'] = ['thinkingLevel' => 'low'];

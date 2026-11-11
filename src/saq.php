@@ -95,7 +95,7 @@ function saq_save_photo(string $url, string $code): ?string
     if ($r['code'] !== 200 || !$r['body'] || strlen($r['body']) > 5_000_000) return null;
     $info = @getimagesizefromstring($r['body']);
     if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) return null;
-    if ($info[0] * $info[1] > 25_000_000) return null;
+    if ($info[0] * $info[1] > 12_000_000) return null;   // au-delà, l'image décodée dépasse la mémoire PHP
     $file = preg_replace('~[^0-9]~', '', $code) . '.jpg';
     if (!is_dir(PHOTO_DIR)) mkdir(PHOTO_DIR, 0750, true);
     $img = @imagecreatefromstring($r['body']);
