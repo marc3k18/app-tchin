@@ -184,9 +184,67 @@ if (!user() && !empty($_SESSION['guest'])) {
     $uid = (int)user()['id'];
 }
 
+/* ---------- Reconfirmer que c'est bien toi, avant une action sensible ---------- */
+if ($path === '/confirmer/cle/options' && $post) json_out(wa_reauth_options($uid));
+if ($path === '/confirmer/cle/verify' && $post) {
+    $un = (string)user()['username'];
+    if (too_many_attempts($un)) json_out(['error' => 'Trop de tentatives. Réessaie dans ' . LOCK_MINUTES . ' minutes.'], 429);
+    try {
+        wa_login_verify(json_in(), 'reauth', $uid);
+    } catch (Throwable $ex) {
+        record_attempt($un, false);
+        json_out(['error' => $ex->getMessage()], 400);
+    }
+    record_attempt($un, true);
+    $_SESSION['auth_at'] = time();
+    flash('Merci, c\'est confirmé. Tu peux refaire ton action.');
+    json_out(['ok' => true, 'retour' => reauth_back()]);
+}
+if ($path === '/confirmer') {
+    $un = (string)user()['username'];
+    $me = q('SELECT pass_hash, password_disabled, (SELECT COUNT(*) FROM passkeys p WHERE p.user_id = users.id) cles FROM users WHERE id = ?', [$uid])->fetch();
+    $pwOff = (int)$me['password_disabled'] === 1;
+    $keys = (int)$me['cles'] > 0;
+    $err = '';
+    if ($post) {
+        if ($pwOff) {
+            $err = 'Le mot de passe est désactivé pour ton compte. Confirme avec ta clé d\'accès.';
+        } elseif (too_many_attempts($un)) {
+            $err = 'Trop de tentatives. Réessaie dans ' . LOCK_MINUTES . ' minutes.';
+        } else {
+            $ok = password_verify((string)($_POST['password'] ?? ''), (string)$me['pass_hash']);
+            record_attempt($un, $ok);
+            if ($ok) {
+                $_SESSION['auth_at'] = time();
+                flash('Merci, c\'est confirmé. Tu peux refaire ton action.');
+                redirect(reauth_back());
+            }
+            $err = 'Mot de passe incorrect.';
+        }
+    }
+    $h = '<section class="card narrow center"><h1>Confirme que c\'est toi</h1>'
+        . '<p class="muted small">Pour une action sensible, Tchin te redemande ' . ($pwOff ? 'ta clé d\'accès' : ($keys ? 'ton mot de passe ou ta clé d\'accès' : 'ton mot de passe')) . '.</p>'
+        . ($err ? '<div class="alert warn">' . e($err) . '</div>' : '');
+    if ($keys) {
+        $h .= '<button type="button" class="btn" id="pk-reauth">🔑 Confirmer avec ma clé d\'accès</button><div class="alert warn" id="pk-err" hidden></div>'
+            . ($pwOff ? '' : '<p class="or">ou avec ton mot de passe</p>');
+    }
+    if (!$pwOff) {
+        $h .= '<form method="post" action="/confirmer">' . csrf_field()
+            . '<input type="text" name="username" value="' . e($un) . '" autocomplete="username" hidden>'
+            . '<label>Mot de passe<input type="password" name="password" autocomplete="current-password" required></label>'
+            . '<button class="btn">Confirmer</button></form>';
+    }
+    page('Confirmer', $h . '</section>');
+}
+
 /* ---------- Clés d'accès de l'usager ---------- */
-if ($path === '/passkey/register/options' && $post) json_out(wa_register_options(user()));
+if ($path === '/passkey/register/options' && $post) {
+    require_recent_auth('/compte');
+    json_out(wa_register_options(user()));
+}
 if ($path === '/passkey/register/verify' && $post) {
+    require_recent_auth('/compte');
     $in = json_in();
     try {
         wa_register_verify(user(), $in, trim((string)($in['name'] ?? '')));
@@ -197,6 +255,7 @@ if ($path === '/passkey/register/verify' && $post) {
     json_out(['ok' => true]);
 }
 if (preg_match('~^/compte/cle/(\d+)/supprimer$~', $path, $m) && $post) {
+    require_recent_auth('/compte');
     q('DELETE FROM passkeys WHERE id = ? AND user_id = ?', [(int)$m[1], $uid]);
     if (!(int)q('SELECT COUNT(*) FROM passkeys WHERE user_id = ?', [$uid])->fetchColumn()) q('UPDATE users SET password_disabled = 0 WHERE id = ?', [$uid]);
     bump_sessions($uid);
@@ -204,6 +263,7 @@ if (preg_match('~^/compte/cle/(\d+)/supprimer$~', $path, $m) && $post) {
     redirect('/compte');
 }
 if ($path === '/compte/motdepasse' && $post) {
+    require_recent_auth('/compte');
     $n = (int)q('SELECT COUNT(*) FROM passkeys WHERE user_id = ?', [$uid])->fetchColumn();
     $off = isset($_POST['off']) && $n > 0 ? 1 : 0;
     q('UPDATE users SET password_disabled = ? WHERE id = ?', [$off, $uid]);

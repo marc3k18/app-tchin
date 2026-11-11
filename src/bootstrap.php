@@ -169,7 +169,39 @@ function login_as(int $uid): void
     session_regenerate_id(true);
     $_SESSION['uid'] = $uid;
     $_SESSION['sv'] = (int)q('SELECT session_v FROM users WHERE id = ?', [$uid])->fetchColumn();
+    $_SESSION['auth_at'] = time();
     unset($_SESSION['guest']);
+}
+
+/** Vrai si l'usager s'est authentifié (connexion ou reconfirmation) il y a moins de « reconfirmer_min » minutes. */
+function recent_auth(): bool
+{
+    return time() - (int)($_SESSION['auth_at'] ?? 0) <= 60 * (int)conf('reconfirmer_min');
+}
+
+/** Action sensible : exige une authentification récente, sinon envoie vers /confirmer.
+ * $back : page où revenir après la confirmation (/compte ou /admin). */
+function require_recent_auth(string $back): void
+{
+    if (recent_auth()) return;
+    $_SESSION['reauth_back'] = $back;
+    $js = isset($_SERVER['HTTP_X_CSRF']) || str_contains((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'json');
+    if ($js) {
+        http_response_code(403);
+        header('Content-Type: application/json');
+        echo json_encode(['error' => 'Confirme d\'abord que c\'est bien toi.', 'reconfirmer' => '/confirmer'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    flash('Pour cette action, confirme d\'abord que c\'est bien toi.');
+    redirect('/confirmer');
+}
+
+/** Page où revenir après une reconfirmation réussie (seulement /compte ou /admin). */
+function reauth_back(): string
+{
+    $b = (string)($_SESSION['reauth_back'] ?? '/compte');
+    unset($_SESSION['reauth_back']);
+    return in_array($b, ['/compte', '/admin'], true) ? $b : '/compte';
 }
 
 /** Compteur horaire par usager. Retourne false si la limite est dépassée. */

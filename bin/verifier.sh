@@ -28,6 +28,14 @@ while IFS= read -r -d '' f; do
 done < <(find "$APP/public" "$APP/src" "$APP/bin" -name '*.php' -print0)
 [ "$n" -gt 0 ] || ko "aucun fichier PHP trouvé"
 ok "php -l sur $n fichiers"
+if command -v node >/dev/null; then
+    for f in "$APP"/public/*.js; do
+        node --check "$f" 2>"$TMP/e" || ko "$f : $(head -3 "$TMP/e")"
+    done
+    ok "node --check sur les fichiers JavaScript"
+else
+    echo "  (node absent : syntaxe JavaScript non vérifiée)"
+fi
 
 echo "2. Aucune copie de sauvegarde dans l'app"
 bak=$(find "$APP/public" "$APP/src" "$APP/bin" -name '*.bak*' -print -quit)

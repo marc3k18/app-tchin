@@ -76,6 +76,8 @@ window.tchinQty = async (id, d) => {
   const post = async (url, data) => {
     const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': csrf() }, body: JSON.stringify(data || {}) });
     const j = await r.json().catch(() => ({}));
+    // Action sensible et connexion trop vieille : on va confirmer que c'est bien lui
+    if (r.status === 403 && j.reconfirmer) { location.href = j.reconfirmer; await new Promise(() => {}); }
     if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status);
     return j;
   };
@@ -106,6 +108,28 @@ window.tchinQty = async (id, d) => {
         });
         location.href = '/';
       } catch (e) { showErr(e); } finally { loginBtn.disabled = false; }
+    });
+  }
+
+  const reBtn = document.getElementById('pk-reauth');
+  if (reBtn) {
+    if (!supported) { reBtn.disabled = true; reBtn.textContent = 'Cet appareil ne prend pas en charge les clés d\'accès'; }
+    reBtn.addEventListener('click', async () => {
+      reBtn.disabled = true;
+      try {
+        const o = await post('/confirmer/cle/options');
+        o.challenge = toBuf(o.challenge);
+        o.allowCredentials = (o.allowCredentials || []).map((x) => ({ ...x, id: toBuf(x.id) }));
+        const c = await navigator.credentials.get({ publicKey: o });
+        const j = await post('/confirmer/cle/verify', {
+          id: c.id,
+          clientDataJSON: toB64u(c.response.clientDataJSON),
+          authenticatorData: toB64u(c.response.authenticatorData),
+          signature: toB64u(c.response.signature),
+          userHandle: c.response.userHandle ? toB64u(c.response.userHandle) : null,
+        });
+        location.href = j.retour || '/compte';
+      } catch (e) { showErr(e); } finally { reBtn.disabled = false; }
     });
   }
 

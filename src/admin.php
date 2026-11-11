@@ -7,6 +7,7 @@ $sub = substr($path, strlen('/admin'));
 
 /* ----- Actions ----- */
 if ($post) {
+    require_recent_auth('/admin');   // toute action d'administration exige une authentification récente
     switch ($sub) {
         case '/gemini':
             $key = trim((string)($_POST['gemini_key'] ?? ''));

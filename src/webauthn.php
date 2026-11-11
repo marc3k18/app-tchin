@@ -174,13 +174,23 @@ function wa_login_options(): array
     return ['challenge' => wa_new_challenge('auth'), 'rpId' => WA_RP_ID, 'allowCredentials' => [], 'userVerification' => 'required', 'timeout' => 60000];
 }
 
-/** Retourne l'id de l'usager si la clé est valide. */
-function wa_login_verify(array $in): int
+/** Options pour reconfirmer l'usager connecté : seulement ses propres clés. */
+function wa_reauth_options(int $uid): array
 {
-    $challenge = wa_take_challenge('auth');
+    $allow = array_map(fn($r) => ['type' => 'public-key', 'id' => $r['cred_id']],
+        q('SELECT cred_id FROM passkeys WHERE user_id = ?', [$uid])->fetchAll());
+    return ['challenge' => wa_new_challenge('reauth'), 'rpId' => WA_RP_ID, 'allowCredentials' => $allow, 'userVerification' => 'required', 'timeout' => 60000];
+}
+
+/** Retourne l'id de l'usager si la clé est valide.
+ * $purpose : 'auth' (connexion) ou 'reauth' (reconfirmation). $mustBe : la clé doit appartenir à cet usager. */
+function wa_login_verify(array $in, string $purpose = 'auth', ?int $mustBe = null): int
+{
+    $challenge = wa_take_challenge($purpose);
     $credId = (string)($in['id'] ?? '');
     $pk = q('SELECT * FROM passkeys WHERE cred_id = ?', [$credId])->fetch();
     if (!$pk) throw new RuntimeException('Clé d\'accès inconnue.');
+    if ($mustBe !== null && (int)$pk['user_id'] !== $mustBe) throw new RuntimeException('Cette clé d\'accès n\'est pas à toi.');
     $clientJson = b64u_dec((string)($in['clientDataJSON'] ?? ''));
     $authData = b64u_dec((string)($in['authenticatorData'] ?? ''));
     $sig = b64u_dec((string)($in['signature'] ?? ''));
