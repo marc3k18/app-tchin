@@ -111,6 +111,7 @@ form.danger{text-align:center;margin:20px 0}
 .msg.typing .bubble{color:#c4b5fd;letter-spacing:3px}
 .chat .card.cocktail,.chat .achats{margin:0 0 0 54px}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
+#chips.deborde:not(.fin){-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent)}
 .chips button{flex:none;background:#171e28;border:1px solid var(--line);color:var(--text);border-radius:999px;padding:7px 12px;font:inherit;font-size:.9rem;cursor:pointer}
 .composer{display:flex;gap:8px;align-items:center;position:sticky;bottom:0;background:var(--bg);padding:10px 0 12px}
 .composer input{margin:0;border-radius:999px;padding:12px 16px}
@@ -190,6 +191,7 @@ dialog.confirm::backdrop{background:rgba(0,0,0,.6)}dialog.confirm p{margin:0 0 1
 
 .vt-chips .cnt{font-size:.75rem;opacity:.7;margin-left:4px}
 .tile[hidden],.vt-group[hidden]{display:none}
+.vt-group h2.group{margin:12px 0 8px}
 .vt-sub{display:block;font-size:.72rem;line-height:1.2;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
 .bottle .twin{display:block;font-size:.78rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 

@@ -258,6 +258,19 @@ window.tchinQty = async (id, d) => {
   if (root.dataset.auto === '1') open();
 })();
 
+// ---------- Boutons de suggestion de Lexie : fondu à droite tant qu'il en reste à voir ----------
+(() => {
+  const c = document.getElementById('chips');
+  if (!c) return;
+  const maj = () => {
+    c.classList.toggle('deborde', c.scrollWidth > c.clientWidth + 4);
+    c.classList.toggle('fin', c.scrollLeft + c.clientWidth >= c.scrollWidth - 4);
+  };
+  c.addEventListener('scroll', maj, { passive: true });
+  window.addEventListener('resize', maj);
+  maj();
+})();
+
 // ---------- Pouces ----------
 document.addEventListener('click', async (ev) => {
   const btn = ev.target.closest('.thumbs button');

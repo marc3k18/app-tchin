@@ -675,7 +675,7 @@ if (preg_match('~^/b/(\d+)(/(\w+))?$~', $path, $m)) {
         $h .= '<a class="fx-ck" href="/favoris#c' . $c['id'] . '"><span>🍸 ' . e($c['nom']) . '</span><small>' . ($c['miss'] ? 'il manque ' . $c['miss'] : 'faisable') . '</small></a>';
     }
     if (!$cks) $h .= '<p class="muted small">Aucun cocktail favori avec cette bouteille pour l\'instant.</p>';
-    $h .= '<a class="fx-ask" href="/cocktails?say=' . rawurlencode($ask) . '">✨ Demander une idée à ' . e(lexie_name()) . '</a></section>';
+    $h .= '</section>';   // le bouton Lexie est dans la barre du bas
 
     // Détails, notes et historique
     $det = array_filter([
