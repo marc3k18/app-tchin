@@ -953,6 +953,7 @@ if ($path === '/compte') {
             . '<button class="btn small ghost">Enregistrer</button></form>';
     }
     $kh .= '</section>';
+    $keysH = $kh; $kh = '';   // $kh garde ensuite « Pour Lexie » et le lien invité
     $me = user();
     $kh .= '<section class="card narrow" id="moi"><h2>💬 Pour ' . e(lexie_name()) . '</h2><form method="post" action="/compte/lexie">' . csrf_field()
         . '<label>Comment elle t\'appelle<input name="display_name" maxlength="40" value="' . e($me['display_name'] ?? '') . '" placeholder="' . e($me['username']) . '"></label>'
@@ -965,21 +966,23 @@ if ($path === '/compte') {
             . '<form method="post" action="/compte/invite/revoquer">' . csrf_field() . '<button class="btn small ghost">Révoquer</button></form>'
           : '<form method="post" action="/compte/invite">' . csrf_field() . '<button class="btn">Créer un lien invité (' . (int)conf('invite_duree_h') . ' h)</button></form>')
         . '</section>';
-    $kh = '<section class="card narrow" id="notif" data-key="' . e(vapid_public()) . '"><h2>🔔 Notifications</h2>'
+    $nh = '<section class="card narrow" id="notif" data-key="' . e(vapid_public()) . '"><h2>🔔 Notifications</h2>'
         . '<p class="muted small">Une alerte sur ce téléphone quand une bouteille que tu aimes ou qui est à sec tombe en promo à la SAQ.</p>'
         . '<p class="st muted">…</p><div class="row"><button type="button" class="btn" id="notif-on">Activer les notifications</button>'
         . '<button type="button" class="btn ghost" id="notif-test" hidden>Tester</button></div></section>'
         . '<section class="card narrow" id="install"><h2>📲 Installer l\'application</h2>'
         . '<p class="muted small" id="inst-msg">Ajoute Tchin à ton écran d\'accueil pour l\'ouvrir comme une vraie app.</p>'
         . '<button type="button" class="btn" id="inst-btn" hidden>Installer Tchin</button>'
-        . '<div id="inst-help" class="muted small"><p>Si le bouton n\'apparaît pas : dans Chrome, touche le menu <b>⋮</b> en haut à droite, puis <b>Ajouter à l\'écran d\'accueil</b> (ou <b>Installer l\'application</b>), puis <b>Installer</b>.</p></div></section>' . $kh;
-    page('Mon compte', $kh . '<section class="card narrow"><h1>Mon compte</h1>' . ($err ? '<div class="alert warn">' . e($err) . '</div>' : '')
-        . '<form method="post">' . csrf_field() . '<h2>Changer le mot de passe</h2>'
+        . '<div id="inst-help" class="muted small"><p>Si le bouton n\'apparaît pas : dans Chrome, touche le menu <b>⋮</b> en haut à droite, puis <b>Ajouter à l\'écran d\'accueil</b> (ou <b>Installer l\'application</b>), puis <b>Installer</b>.</p></div></section>';
+    page('Mon compte', '<h1 class="narrow">Mon compte</h1>' . $keysH
+        . '<section class="card narrow" id="motdepasse"><h2>Changer le mot de passe</h2>' . ($err ? '<div class="alert warn">' . e($err) . '</div>' : '')
+        . '<form method="post" action="/compte#motdepasse">' . csrf_field()
         . '<label>Actuel<input type="password" name="current" autocomplete="current-password" required></label>'
         . '<label>Nouveau (' . (int)conf('mdp_min') . ' caractères ou plus)<input type="password" name="password" autocomplete="new-password" minlength="' . (int)conf('mdp_min') . '" required></label>'
         . '<label>Confirmer<input type="password" name="password2" autocomplete="new-password" minlength="' . (int)conf('mdp_min') . '" required></label>'
-        . '<button class="btn">Changer</button></form>'
-        . '<form method="post" action="/logout" class="spaced">' . csrf_field() . '<button class="btn ghost">Se déconnecter</button></form></section>');
+        . '<button class="btn">Changer</button></form></section>'
+        . $kh . $nh
+        . '<form method="post" action="/logout" class="narrow center">' . csrf_field() . '<button class="btn ghost">Se déconnecter</button></form>');
 }
 
 /* ---------- Administration ---------- */
