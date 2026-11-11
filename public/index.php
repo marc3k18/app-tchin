@@ -501,13 +501,16 @@ if ($path === '/ajouter') {
         $code = saq_code_from((string)($_POST['lien'] ?? ''));
         $qty = max(1, min((int)conf('qty_max'), (int)($_POST['qty'] ?? 1)));
         $paid = trim((string)($_POST['price_paid'] ?? ''));
-        if (!$code) {
+        $paidV = parse_price($paid);
+        if ($paidV === false) {
+            $err = price_error($paid);
+        } elseif (!$code) {
             $err = 'Je ne trouve pas de code SAQ dans ce que tu as entré.';
         } else {
             $ex = q('SELECT id, price_paid, saq_price FROM bottles WHERE saq_code = ?', [$code])->fetch();
             if ($ex) {
                 q('UPDATE bottles SET qty = qty + ?, last_moved_at = NOW() WHERE id = ?', [$qty, $ex['id']]);
-                q('INSERT INTO movements (bottle_id, delta, unit_price) VALUES (?, ?, ?)', [$ex['id'], $qty, is_numeric($paid) ? (float)$paid : ($ex['price_paid'] ?? $ex['saq_price'])]);
+                q('INSERT INTO movements (bottle_id, delta, unit_price) VALUES (?, ?, ?)', [$ex['id'], $qty, $paidV ?? ($ex['price_paid'] ?? $ex['saq_price'])]);
                 flash("Déjà dans ton bar : j'ai ajouté $qty bouteille(s).");
                 redirect('/b/' . $ex['id']);
             }
@@ -516,7 +519,7 @@ if ($path === '/ajouter') {
                 $err = "La SAQ n'a pas de fiche pour le code $code (ou le site ne répond pas).";
             } else {
                 $img = $p['image_url'] ? saq_save_photo($p['image_url'], $p['saq_code']) : null;
-                $price = is_numeric($paid) ? (float)$paid : $p['saq_price'];
+                $price = $paidV ?? $p['saq_price'];
                 q('INSERT INTO bottles (saq_code, name, category, family, subtype, taste, format, country, region, alcohol, color, producer, cup, description, image, saq_price, saq_dispo, saq_checked_at, price_paid, qty)
                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NOW(),?,?)', [
                     $p['saq_code'], $p['name'], $p['category'], $p['family'], $p['subtype'], $p['taste'], $p['format'], $p['country'], $p['region'],
@@ -533,16 +536,18 @@ if ($path === '/ajouter') {
     }
     if ($post && ($_POST['mode'] ?? '') === 'manuel') {
         $name = trim((string)($_POST['name'] ?? ''));
+        $paid = (string)($_POST['price_paid'] ?? '');
+        $paidV = parse_price($paid);
         if ($name === '') $err = 'Il faut au moins un nom.';
+        elseif ($paidV === false) $err = price_error($paid);
         else {
-            $paid = $_POST['price_paid'] ?? '';
             q('INSERT INTO bottles (name, family, format, alcohol, price_paid, qty) VALUES (?,?,?,?,?,?)', [
                 mb_substr($name, 0, 200), trim((string)($_POST['family'] ?? '')) ?: null, trim((string)($_POST['format'] ?? '')) ?: null,
-                trim((string)($_POST['alcohol'] ?? '')) ?: null, is_numeric($paid) ? (float)$paid : null, max(1, (int)($_POST['qty'] ?? 1)),
+                trim((string)($_POST['alcohol'] ?? '')) ?: null, $paidV, max(1, (int)($_POST['qty'] ?? 1)),
             ]);
             $id = (int)db()->lastInsertId();
             q('UPDATE bottles SET threshold = ? WHERE id = ?', [(int)conf('seuil_defaut'), $id]);
-            q('INSERT INTO movements (bottle_id, delta, unit_price) VALUES (?, ?, ?)', [$id, max(1, (int)($_POST['qty'] ?? 1)), is_numeric($paid) ? (float)$paid : null]);
+            q('INSERT INTO movements (bottle_id, delta, unit_price) VALUES (?, ?, ?)', [$id, max(1, (int)($_POST['qty'] ?? 1)), $paidV]);
             redirect('/b/' . $id);
         }
     }
@@ -587,9 +592,11 @@ if (preg_match('~^/b/(\d+)(/(\w+))?$~', $path, $m)) {
     if (!$b) { http_response_code(404); page('Introuvable', '<p>Cette bouteille n\'existe pas.</p>'); }
 
     if ($post && $act === 'save') {
-        $paid = $_POST['price_paid'] ?? '';
+        $paid = (string)($_POST['price_paid'] ?? '');
+        $paidV = parse_price($paid);
+        if ($paidV === false) { flash(price_error($paid)); redirect("/b/$id"); }
         q('UPDATE bottles SET price_paid = ?, threshold = ?, notes = ?, family = ? WHERE id = ?', [
-            is_numeric($paid) ? (float)$paid : null, max(-1, min(99, (int)($_POST['threshold'] ?? 0))),
+            $paidV, max(-1, min(99, (int)($_POST['threshold'] ?? 0))),
             mb_substr(trim((string)($_POST['notes'] ?? '')), 0, (int)conf('notes_max')), trim((string)($_POST['family'] ?? '')) ?: null, $id,
         ]);
         flash('Fiche enregistrée.');

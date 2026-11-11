@@ -55,6 +55,24 @@ function e(mixed $s): string
     return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+/** Prix tapé par l'usager. Accepte la virgule ou le point, les espaces et le signe $ (« 24,95 », « 24.95 $ », « 1 024,95 »).
+ * Retourne null si le champ est vide, le prix s'il est valide, false s'il est invalide (négatif, trop grand pour decimal(8,2), lettres...). */
+function parse_price(mixed $s): float|false|null
+{
+    $t = trim((string)$s);
+    if ($t === '') return null;
+    $t = str_replace(['$', ' ', "\u{00A0}", "\u{202F}"], '', $t);
+    $t = str_replace(',', '.', $t);
+    if (!preg_match('~^\d{1,6}(\.\d{1,2})?$~', $t)) return false;
+    return (float)$t;
+}
+
+/** Message d'erreur pour un prix invalide. */
+function price_error(mixed $s): string
+{
+    return 'Prix payé invalide : « ' . mb_substr(trim((string)$s), 0, 20) . ' ». Écris-le comme 24,95, sans signe moins. Rien n\'a été enregistré.';
+}
+
 function money(mixed $v): string
 {
     return $v === null || $v === '' ? '' : number_format((float)$v, 2, ',', ' ') . "\u{202F}$";
