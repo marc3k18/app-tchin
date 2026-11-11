@@ -126,7 +126,7 @@ $stats = q('SELECT COUNT(*) n, MAX(saq_checked_at) last FROM bottles WHERE saq_c
 $h = '<h1>Administration</h1>';
 
 // Usagers
-$h .= '<section class="card"><h2>Usagers <span class="muted small">' . count($users) . ' sur ' . MAX_USERS . '</span></h2><table class="adm">';
+$h .= '<section class="card"><h2>Usagers <span class="muted small">' . count($users) . ' sur ' . MAX_USERS . '</span></h2><table class="adm users">';
 foreach ($users as $u) {
     $h .= '<tr><td><b>' . e($u['username']) . '</b>' . ($u['is_admin'] ? ' <span class="tag bar">admin</span>' : '') . '<div class="muted small">depuis ' . e(substr($u['created_at'], 0, 10)) . ' · ' . (int)$u['cles'] . ' clé(s) d\'accès' . ($u['password_disabled'] ? ' · mot de passe désactivé' : '') . '</div></td><td class="acts">'
         . ((int)$u['cles'] ? '<form method="post" action="/admin/usager/' . $u['id'] . '/cles" class="inline" data-confirm="Retirer toutes les clés d\'accès de ' . e($u['username']) . '?">' . csrf_field() . '<button class="btn small ghost">Retirer les clés</button></form>' : '')

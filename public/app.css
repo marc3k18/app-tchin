@@ -51,6 +51,13 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0}dt{col
 .cocktail h3{margin:.1em 0 .3em;color:#c4b5fd}.ing{padding-left:18px}.steps{padding-left:20px}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}
 .adm td.acts{text-align:right}.adm .acts form,.adm .acts details{display:inline-block;margin:2px}.adm details form{display:flex;gap:6px;margin-top:6px}
+/* Usagers sur téléphone : les boutons passent sous le nom, sur leur propre rangée */
+@media(max-width:560px){.adm.users tr{display:flex;flex-direction:column;border-bottom:1px solid var(--line);padding:6px 0}
+.adm.users td{border:0;padding:3px 6px}
+.adm.users td.acts{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start;text-align:left}
+.adm.users .acts form,.adm.users .acts details{margin:0}
+.adm.users .acts details[open]{flex-basis:100%}
+.adm.users .acts .btn{white-space:nowrap}}
 .log td{font-size:.85rem}
 details summary{cursor:pointer}details>summary.btn{list-style:none}details>summary::-webkit-details-marker{display:none}
 form.danger{text-align:center;margin:20px 0}
