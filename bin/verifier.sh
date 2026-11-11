@@ -1,0 +1,48 @@
+#!/bin/bash
+# Vérification avant publication de Tchin : syntaxe PHP, puis test de fumée sur Apache local.
+# Usage : bin/verifier.sh
+# Sort avec un code non nul au premier échec. Rien ne se publie si ce script échoue.
+set -u
+cd "$(dirname "$0")/.." || exit 1
+APP=$(pwd)
+BASE=http://127.0.0.1:8080
+HOST="Host: tchin.kaifi.ca"
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+ok() { echo "  ok    $*"; }
+ko() { echo "  ÉCHEC $*" >&2; exit 1; }
+# req CHEMIN : écrit le corps dans $TMP/b et les en-têtes dans $TMP/h, affiche le code HTTP
+req() { curl -s -m 15 -o "$TMP/b" -D "$TMP/h" -w '%{http_code}' -H "$HOST" "$BASE$1"; }
+attend() { # attend CHEMIN CODE
+    local c; c=$(req "$1")
+    [ "$c" = "$2" ] || ko "$1 répond $c au lieu de $2"
+    ok "$1 répond $2"
+}
+
+echo "1. Syntaxe PHP"
+n=0
+while IFS= read -r -d '' f; do
+    out=$(php -l "$f" 2>&1) || ko "$f : $out"
+    n=$((n + 1))
+done < <(find "$APP/public" "$APP/src" "$APP/bin" -name '*.php' -print0)
+[ "$n" -gt 0 ] || ko "aucun fichier PHP trouvé"
+ok "php -l sur $n fichiers"
+
+echo "2. Aucune copie de sauvegarde dans l'app"
+bak=$(find "$APP/public" "$APP/src" "$APP/bin" -name '*.bak*' -print -quit)
+[ -z "$bak" ] || ko "copie de sauvegarde trouvée : $bak (git sert d'historique)"
+ok "aucun fichier .bak"
+
+echo "3. Test de fumée"
+attend /login 200
+c=$(req /)
+[ "$c" = 302 ] || ko "/ répond $c au lieu de 302"
+grep -qiE '^location: (https?://[^/]+)?/login' "$TMP/h" || ko "/ ne redirige pas vers /login"
+ok "/ redirige vers /login"
+attend /manifest.webmanifest 200
+for f in /app.css /app.js /sw.js /print.css /favicon.png /icon-192.png /logo-icon.png /logo-tchin.png /logo-tchin.webp /barmaide.svg; do
+    attend "$f" 200
+done
+
+echo "Tout est beau."
