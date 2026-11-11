@@ -678,7 +678,8 @@ if ($path === '/acheter') {
 
 /* ---------- Lexie, la barmaide ---------- */
 if ($path === '/lexie' && $post) {
-    $qk = $guest ? 'g' . substr(hash('sha256', session_id()), 0, 19) : 'lexie';
+    // Invité : le compteur suit le lien invité (son jeton), pas la session. Rouvrir le lien ne le remet donc pas à zéro.
+    $qk = $guest ? 'g' . substr(hash('sha256', (string)($_SESSION['guest']['tok'] ?? '')), 0, 19) : 'lexie';
     if (!quota_ok($uid, $qk, $guest ? (int)conf('invite_lexie_h') : (int)conf('quota_lexie'))) json_out(['error' => 'Doucement, réessaie dans quelques minutes.'], 429);
     $msg = trim(mb_substr((string)(json_in()['msg'] ?? ''), 0, (int)conf('lexie_msg_max')));
     if ($msg === '') json_out(['error' => 'Écris-moi quelque chose!'], 400);

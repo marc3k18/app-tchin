@@ -59,7 +59,7 @@ function conf_defs(): array
         ]],
         'invites' => ['🎟️ Invités', [
             'invite_duree_h' => ['int', 24, 'Durée du lien invité (heures)', 'Combien de temps un lien invité fonctionne après sa création. Après, il faut en créer un nouveau.', ['min' => 1, 'max' => 168]],
-            'invite_lexie_h' => ['int', 10, 'Messages à Lexie par heure', 'Combien de messages un invité peut envoyer à Lexie par heure. Ça protège ta clé Gemini.', ['min' => 1, 'max' => 100]],
+            'invite_lexie_h' => ['int', 10, 'Messages à Lexie par heure', 'Combien de messages on peut envoyer à Lexie par heure avec un même lien invité. La limite est par lien : tous ceux qui utilisent le même lien la partagent. Ça protège ta clé Gemini.', ['min' => 1, 'max' => 100]],
             'invite_voit_notes' => ['bool', 1, 'Les invités voient tes notes de dégustation', 'Si c\'est activé, tes notes écrites dans une fiche apparaissent aux invités, dans la section Détails.'],
         ]],
         'bouteilles' => ['🍾 Bouteilles et affichage', [
