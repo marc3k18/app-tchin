@@ -647,7 +647,7 @@ if (preg_match('~^/b/(\d+)(/(\w+))?$~', $path, $m)) {
             . ($deal >= max(0.01, (float)conf('bonne_affaire')) ? '<span class="good">payée ' . money($deal) . ' sous le prix SAQ</span>' : '<span>📈 historique</span>') . '</p>'
             . '<div class="fx-val"><div><small>SAQ</small><b>' . (money($b['saq_price']) ?: '?') . '</b></div><div><small>Payé</small><b>' . (money($b['price_paid']) ?: '?') . '</b></div></div>';
         if (count($ph) > 1) {
-            $ph = array_reverse(array_map('floatval', $ph)); $lo = min($ph) * 0.9; $hi = max($ph);
+            $ph = array_reverse(array_map('floatval', $ph)); [$lo, $hi] = chart_range($ph);
             $h .= '<div class="fx-spark">' . implode('', array_map(fn($p) => '<i style="height:' . (int)(25 + 75 * ($p - $lo) / max(0.01, $hi - $lo)) . '%"></i>', $ph)) . '</div>';
         }
         $h .= '</section>';
@@ -869,7 +869,7 @@ if ($path === '/stats') {
         . '<div><b class="' . ($diff >= 0 ? 'up' : 'down') . '">' . ($diff >= 0 ? '+' : '−') . money(abs($diff)) . '</b><span>différence</span></div>'
         . '<div><b>' . (int)$val['n'] . '</b><span>bouteilles</span></div></div>';
     if (count($vh) > 1) {
-        $vs = array_map(fn($r) => (float)$r['saq_value'], $vh); $lo = min($vs); $hi = max($vs); $hi = $hi > $lo ? $hi : $lo + 1; $n = count($vs) - 1;
+        $vs = array_map(fn($r) => (float)$r['saq_value'], $vh); [$lo, $hi] = chart_range($vs); $n = count($vs) - 1;
         $pts = []; foreach ($vs as $i => $v) $pts[] = round(10 + $i / $n * 460, 1) . ',' . round(10 + ($hi - $v) / ($hi - $lo) * 80, 1);
         $h .= '<svg class="spark" viewBox="0 0 480 100"><polyline fill="none" stroke="#8b5cf6" stroke-width="3" stroke-linejoin="round" points="' . implode(' ', $pts) . '"/></svg>'
             . '<p class="muted small">Depuis le ' . e($vh[0]['d']) . ' : de ' . money($vs[0]) . ' à ' . money(end($vs)) . '.</p>';

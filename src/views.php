@@ -37,6 +37,16 @@ function twin_labels(array $rows): array
     return $out;
 }
 
+/** Plage verticale d'un petit graphique : au moins 5 % de la moyenne, centrée sur les données.
+ * Une valeur stable donne une ligne presque plate au lieu d'une montée sur toute la hauteur. */
+function chart_range(array $v, float $minPct = 0.05): array
+{
+    $lo = min($v); $hi = max($v);
+    $span = max($hi - $lo, abs(array_sum($v) / count($v)) * $minPct, 0.01);
+    $mid = ($hi + $lo) / 2;
+    return [$mid - $span / 2, $mid + $span / 2];
+}
+
 function send_security_headers(): void
 {
     header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https://www.saq.com; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");

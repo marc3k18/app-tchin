@@ -371,7 +371,11 @@ document.addEventListener('click', async (ev) => {
     } else {
       const ds = pts.map((p) => p.d).concat(j.paid.map((p) => p.d)).map((d) => new Date(d).getTime());
       let t0 = Math.min(...ds), t1 = Math.max(...ds); if (t1 === t0) { t0 -= 864e5 * 7; t1 += 864e5 * 7; }
-      let lo = Math.min(...all), hi = Math.max(...all); const pad = Math.max((hi - lo) * 0.15, 1); lo = Math.max(0, lo - pad); hi += pad;
+      let lo = Math.min(...all), hi = Math.max(...all);
+      // Plage minimale : 5 % du prix moyen (au moins 2 $), centrée. Un prix stable donne une ligne presque plate.
+      const span = Math.max(all.reduce((a, b) => a + b, 0) / all.length * 0.05, 2);
+      if (hi - lo < span) { const mid = (hi + lo) / 2; lo = mid - span / 2; hi = mid + span / 2; }
+      const pad = (hi - lo) * 0.15; lo = Math.max(0, lo - pad); hi += pad;
       const W = 480, H = 200, L = 46, B = 24, T = 10, Rr = 10;
       const x = (d) => L + (new Date(d).getTime() - t0) / (t1 - t0) * (W - L - Rr);
       const y = (p) => T + (hi - p) / (hi - lo) * (H - T - B);
