@@ -7,6 +7,26 @@ const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Geck
 
 date_default_timezone_set('America/Toronto');
 
+/* Filet : une exception non attrapée est notée en détail dans le journal du serveur.
+ * L'usager voit une page simple (ou du JSON pour les appels JS), sans aucun détail technique. */
+set_exception_handler(function (Throwable $ex): void {
+    error_log('Tchin exception ' . $ex::class . ' : ' . $ex->getMessage() . ' (' . $ex->getFile() . ':' . $ex->getLine() . ")\n" . $ex->getTraceAsString());
+    if (PHP_SAPI === 'cli') { fwrite(STDERR, 'Erreur : ' . $ex->getMessage() . PHP_EOL); exit(255); }
+    $msg = 'Oups, quelque chose a planté de notre bord. Réessaie dans un instant.';
+    $json = str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'json') || str_contains((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'json') || isset($_SERVER['HTTP_X_CSRF']);
+    if (!headers_sent()) {
+        header_remove('Location');
+        http_response_code(500);
+        header('Content-Type: ' . ($json ? 'application/json' : 'text/html; charset=utf-8'));
+        header('Cache-Control: no-store');
+    }
+    if ($json) { echo json_encode(['error' => $msg], JSON_UNESCAPED_UNICODE); return; }
+    echo '<!doctype html><html lang="fr-CA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+        . '<title>Oups · Tchin</title><link rel="stylesheet" href="/app.css"></head><body><main>'
+        . '<section class="card narrow center"><h1>Oups!</h1><p>' . $msg . ' Si ça continue, l\'erreur est notée dans le journal du serveur.</p>'
+        . '<p><a class="btn" href="/">Retour au bar</a></p></section></main></body></html>';
+});
+
 function env(string $k, ?string $d = null): ?string
 {
     static $e = null;
@@ -48,6 +68,13 @@ function setting(string $k, ?string $set = null): string
         return $set;
     }
     return (string)(q('SELECT v FROM settings WHERE k = ?', [$k])->fetchColumn() ?: '');
+}
+
+/** Texte d'un champ : espaces enlevés, coupé à la longueur de la colonne, null si vide. */
+function clip(mixed $s, int $max): ?string
+{
+    $t = trim((string)$s);
+    return $t === '' ? null : mb_substr($t, 0, $max);
 }
 
 function e(mixed $s): string

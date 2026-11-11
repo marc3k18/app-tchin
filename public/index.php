@@ -481,14 +481,15 @@ if ($path === '/recherche' && !$guest) {
 if ($path === '/qty' && $post) {
     $id = (int)($_POST['id'] ?? 0);
     $d = (int)($_POST['d'] ?? 0) >= 0 ? 1 : -1;
-    $b = q('SELECT qty, price_paid, saq_price FROM bottles WHERE id = ?', [$id])->fetch();
+    $b = q('SELECT price_paid, saq_price FROM bottles WHERE id = ?', [$id])->fetch();
     if (!$b) { http_response_code(404); exit; }
-    if ($d < 0 && (int)$b['qty'] <= 0) { header('Content-Type: application/json'); echo json_encode(['qty' => 0]); exit; }
-    q('UPDATE bottles SET qty = qty + ?, last_moved_at = NOW() WHERE id = ?', [$d, $id]);
-    if ($d < 0) q('UPDATE bottles SET level = NULL, opened_at = NULL WHERE id = ?', [$id]);
-    q('INSERT INTO movements (bottle_id, delta, unit_price) VALUES (?, ?, ?)', [$id, $d, $d > 0 ? ($b['price_paid'] ?? $b['saq_price']) : null]);
+    // Un seul UPDATE conditionnel : deux « −1 » en même temps ne peuvent pas descendre sous zéro
+    $changed = $d > 0
+        ? q('UPDATE bottles SET qty = qty + 1, last_moved_at = NOW() WHERE id = ?', [$id])->rowCount()
+        : q('UPDATE bottles SET qty = qty - 1, last_moved_at = NOW(), level = NULL, opened_at = NULL WHERE id = ? AND qty > 0', [$id])->rowCount();
+    if ($changed) q('INSERT INTO movements (bottle_id, delta, unit_price) VALUES (?, ?, ?)', [$id, $d, $d > 0 ? ($b['price_paid'] ?? $b['saq_price']) : null]);
     header('Content-Type: application/json');
-    echo json_encode(['qty' => (int)$b['qty'] + $d]);
+    echo json_encode(['qty' => (int)q('SELECT qty FROM bottles WHERE id = ?', [$id])->fetchColumn()]);
     exit;
 }
 
@@ -542,8 +543,8 @@ if ($path === '/ajouter') {
         elseif ($paidV === false) $err = price_error($paid);
         else {
             q('INSERT INTO bottles (name, family, format, alcohol, price_paid, qty) VALUES (?,?,?,?,?,?)', [
-                mb_substr($name, 0, 200), trim((string)($_POST['family'] ?? '')) ?: null, trim((string)($_POST['format'] ?? '')) ?: null,
-                trim((string)($_POST['alcohol'] ?? '')) ?: null, $paidV, max(1, (int)($_POST['qty'] ?? 1)),
+                clip($name, 200), clip($_POST['family'] ?? '', 80), clip($_POST['format'] ?? '', 40),
+                clip($_POST['alcohol'] ?? '', 20), $paidV, max(1, (int)($_POST['qty'] ?? 1)),
             ]);
             $id = (int)db()->lastInsertId();
             q('UPDATE bottles SET threshold = ? WHERE id = ?', [(int)conf('seuil_defaut'), $id]);
@@ -578,8 +579,8 @@ if ($path === '/ajouter') {
         . '<button class="btn">Chercher à la SAQ et ajouter</button></form>'
         . '<p class="muted small">Astuce : dans l\'app SAQ, touche Partager puis Tchin.</p></section>' . $sh
         . '<details class="card"><summary>Ajouter sans la SAQ</summary><form method="post">' . csrf_field() . '<input type="hidden" name="mode" value="manuel">'
-        . '<label>Nom<input name="name" required></label><div class="row"><label>Type<input name="family" placeholder="Rhum, Gin, Vin rouge…"></label>'
-        . '<label>Format<input name="format" placeholder="750 ml"></label></div><div class="row"><label>Degré<input name="alcohol" placeholder="40 %"></label>'
+        . '<label>Nom<input name="name" maxlength="200" required></label><div class="row"><label>Type<input name="family" maxlength="80" placeholder="Rhum, Gin, Vin rouge…"></label>'
+        . '<label>Format<input name="format" maxlength="40" placeholder="750 ml"></label></div><div class="row"><label>Degré<input name="alcohol" maxlength="20" placeholder="40 %"></label>'
         . '<label>Quantité<input type="number" name="qty" value="1" min="1"></label><label>Prix payé<input name="price_paid" inputmode="decimal"></label></div>'
         . '<button class="btn ghost">Ajouter</button></form></details>', '/ajouter');
 }
@@ -597,7 +598,7 @@ if (preg_match('~^/b/(\d+)(/(\w+))?$~', $path, $m)) {
         if ($paidV === false) { flash(price_error($paid)); redirect("/b/$id"); }
         q('UPDATE bottles SET price_paid = ?, threshold = ?, notes = ?, family = ? WHERE id = ?', [
             $paidV, max(-1, min(99, (int)($_POST['threshold'] ?? 0))),
-            mb_substr(trim((string)($_POST['notes'] ?? '')), 0, (int)conf('notes_max')), trim((string)($_POST['family'] ?? '')) ?: null, $id,
+            mb_substr(trim((string)($_POST['notes'] ?? '')), 0, (int)conf('notes_max')), clip($_POST['family'] ?? '', 80), $id,
         ]);
         flash('Fiche enregistrée.');
         redirect("/b/$id");
@@ -685,7 +686,7 @@ if (preg_match('~^/b/(\d+)(/(\w+))?$~', $path, $m)) {
             . '<div class="row"><label>Prix payé<input name="price_paid" inputmode="decimal" value="' . e($b['price_paid']) . '"></label>'
             . '<label>Racheter quand il reste<input type="number" name="threshold" min="-1" max="99" value="' . (int)$b['threshold'] . '"></label></div>'
             . '<p class="muted small">Mets -1 pour ne jamais la mettre dans la liste d\'achat.</p>'
-            . '<label>Catégorie dans le bar<input name="family" value="' . e($b['family']) . '"></label>'
+            . '<label>Catégorie dans le bar<input name="family" maxlength="80" value="' . e($b['family']) . '"></label>'
             . '<label>Notes de dégustation<textarea name="notes" rows="4">' . e($b['notes']) . '</textarea></label>'
             . '<button class="btn">Enregistrer</button></form>';
         if ($mv) {
