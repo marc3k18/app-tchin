@@ -178,7 +178,11 @@ window.tchinQty = async (id, d) => {
 
   const stop = () => {
     clearInterval(timer); timer = null; stream?.getTracks().forEach((t) => t.stop()); stream = null;
-    const sb = document.getElementById('sc-stop'); if (sb) sb.hidden = true;
+    // Caméra fermée (bouton, scan réussi, onglet caché) : seul « Ouvrir la caméra » reste visible
+    const g = (id) => document.getElementById(id);
+    if (g('sc-stop')) g('sc-stop').hidden = true;
+    if (g('sc-cam')) g('sc-cam').hidden = true;
+    if (g('sc-start')) g('sc-start').hidden = false;
   };
 
   const again = () => '<button class="btn small ghost" data-act="again">Scanner une autre</button>';
@@ -230,7 +234,7 @@ window.tchinQty = async (id, d) => {
   root.addEventListener('click', async (ev) => {
     const b = ev.target.closest('[data-act]');
     if (!b) return;
-    if (b.dataset.act === 'again') { ev.preventDefault(); cam.hidden = false; document.getElementById('sc-stop').hidden = false; start(); }
+    if (b.dataset.act === 'again') { ev.preventDefault(); open(); }
     if (b.dataset.act === 'qty') {
       b.disabled = true;
       try {
