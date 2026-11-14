@@ -193,10 +193,11 @@ window.tchinOups = (e) => {
   let stream = null, timer = null, busy = false, detector = null;
 
   const post = async (url, data, form) => {
-    const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: form ? { 'X-CSRF': csrf() } : { 'Content-Type': 'application/json', 'X-CSRF': csrf() }, body: form ? data : JSON.stringify(data) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status);
-    return j;
+    let r;
+    try { r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: form ? { 'X-CSRF': csrf() } : { 'Content-Type': 'application/json', 'X-CSRF': csrf() }, body: form ? data : JSON.stringify(data) }); }
+    catch (_) { throw new Error('Pas de réponse. Vérifie ta connexion et réessaie.'); }
+    if (!r.ok) throw await tchinErreur(r);
+    return r.json();
   };
 
   const stop = () => {
@@ -232,7 +233,7 @@ window.tchinOups = (e) => {
     navigator.vibrate?.(80);
     status.textContent = `Code ${code} : recherche…`;
     try { show(await post('/scan/lookup', { code }), code); status.textContent = `Code ${code}`; }
-    catch (e) { result.innerHTML = `<div class="alert warn">${esc(e.message)}</div>${again()}`; }
+    catch (e) { result.innerHTML = `<div class="alert warn">${esc(e.message)}</div>${again()}`; if (e.recharger) tchinOups(e); }
     busy = false;
   };
 
@@ -264,7 +265,7 @@ window.tchinOups = (e) => {
         const j = await post('/qty', new URLSearchParams({ id: b.dataset.id, d: b.dataset.d, _csrf: csrf() }), true);
         document.getElementById('sc-qty').textContent = j.qty;
         status.textContent = b.dataset.d === '1' ? 'Ajoutée. Il y en a ' + j.qty + ' au bar.' : 'Retirée. Il en reste ' + j.qty + '.';
-      } catch (e) { status.textContent = e.message; } finally { b.disabled = false; }
+      } catch (e) { status.textContent = e.message; if (e.recharger) tchinOups(e); } finally { b.disabled = false; }
     }
   });
   document.getElementById('sc-manual').addEventListener('submit', (ev) => {

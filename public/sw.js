@@ -1,6 +1,6 @@
 // Service worker : cache des fichiers statiques et notifications.
-const CACHE = 'tchin-v1.19.0-c1';
-const STATIC = ['/app.css?v=47', '/app.js?v=33', '/logo-icon.png?v=3', '/icon-192.png?v=2'];
+const CACHE = 'tchin-v1.19.0-c2';
+const STATIC = ['/app.css?v=47', '/app.js?v=34', '/logo-icon.png?v=3', '/icon-192.png?v=2'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(STATIC)).then(() => self.skipWaiting()));
