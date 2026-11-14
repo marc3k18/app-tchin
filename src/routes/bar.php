@@ -11,10 +11,12 @@ if ($path === '/scan/lookup' && $post) {
     session_write_close();   // la recherche à la SAQ peut être lente : on ne bloque pas les autres pages
     $code = (string)(json_in()['code'] ?? '');
     if (cup_norm($code) === '') json_out(['error' => 'Code-barres invalide.'], 400);
-    if ($b = cup_find_local($code)) {
-        json_out(['local' => ['id' => (int)$b['id'], 'name' => $b['name'], 'qty' => (int)$b['qty'], 'format' => $b['format'], 'photo' => $b['image'] ? '/photo/' . $b['id'] : '/logo-icon.png?v=2']]);
-    }
+    $local = fn(array $b): array => ['local' => ['id' => (int)$b['id'], 'name' => $b['name'], 'qty' => (int)$b['qty'], 'format' => $b['format'], 'photo' => $b['image'] ? '/photo/' . $b['id'] : '/logo-icon.png?v=2']];
+    if ($b = cup_find_local($code)) json_out($local($b));
     if ($p = cup_find_saq($code)) {
+        // La SAQ garde parfois un autre code-barres que celui de la bouteille : elle est peut-être déjà au bar
+        $ex = q('SELECT id, name, qty, format, image FROM bottles WHERE saq_code = ?', [$p['saq_code']])->fetch();
+        if ($ex) json_out($local($ex));
         json_out(['saq' => ['code' => $p['saq_code'], 'name' => $p['name'], 'format' => $p['format'], 'price' => money($p['saq_price']), 'photo' => $p['image_url']]]);
     }
     json_out(['none' => true]);
