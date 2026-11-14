@@ -80,10 +80,12 @@ window.tchinOups = (e) => {
     } catch (e) { tchinOups(e); } finally { btn.disabled = false; }
   });
 
-  // Confirmations
-  document.addEventListener('submit', (ev) => {
+  // Confirmations : la même fenêtre aux couleurs de Tchin partout. f.submit() ne relance pas l'événement submit.
+  document.addEventListener('submit', async (ev) => {
     const f = ev.target;
-    if (f.dataset.confirm && !confirm(f.dataset.confirm)) { ev.preventDefault(); return; }
+    if (!f.dataset.confirm) return;
+    ev.preventDefault();
+    if (await tchinConfirm(f.dataset.confirm, 'Oui')) f.submit();
   });
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
