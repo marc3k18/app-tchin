@@ -36,7 +36,7 @@ if ($path === '/login') {
     page('Connexion', '<section class="card narrow center"><div class="brandbox">' . logo_full() . '</div>'
         . ($err ? '<div class="alert warn">' . e($err) . '</div>' : '')
         . '<meta name="csrf" content="' . csrf() . '">'
-        . '<button type="button" class="btn passkey" id="pk-login" hidden>🔑 Entrer avec une clé d\'accès</button>'
+        . '<button type="button" class="btn passkey" id="pk-login" hidden>' . icon('cle', 18) . ' Entrer avec une clé d\'accès</button>'
         . '<div class="alert warn" id="pk-err" hidden></div><p class="or" id="pk-or" hidden>ou avec ton mot de passe</p>'
         . '<form method="post" action="/login">' . csrf_field()
         . '<label>Nom d\'usager<input name="username" autocomplete="username" required></label>'

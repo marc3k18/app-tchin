@@ -109,7 +109,7 @@ if (preg_match('~^/b/(\d+)(/(\w+))?$~', $path, $m)) {
         . '<h1>' . e($b['name']) . '</h1>'
         . '<p class="fx-sub">' . e(implode(' · ', array_filter([$b['format'], $b['alcohol'], $b['producer']]))) . '</p>'
         . ($ro ? stars($rating) : star_picker($id, $rating))
-        . ($b['saq_code'] ? '<a class="fx-saq" href="' . e(saq_url($b['saq_code'])) . '" target="_blank" rel="noopener">' . ($b['saq_reviews'] ? 'SAQ ' . (int)$b['saq_rating'] . ' % <span>· ' . (int)$b['saq_reviews'] . ' avis</span>' : 'Voir à la SAQ') . ' <span class="ext">↗</span></a>' : '')
+        . ($b['saq_code'] ? '<a class="fx-saq" href="' . e(saq_url($b['saq_code'])) . '" target="_blank" rel="noopener">' . ($b['saq_reviews'] ? 'SAQ ' . (int)$b['saq_rating'] . ' % <span>· ' . (int)$b['saq_reviews'] . ' avis</span>' : 'Voir à la SAQ') . ' <span class="ext">' . icon('externe', 14) . '</span></a>' : '')
         . '<div class="fx-tags">' . ($ro ? '' : promo_tag($b)) . taste_tag($b) . ($qty <= 0 ? '<span class="tag miss">à sec</span>' : '') . '</div>'
         . '</div></article>';
 
@@ -139,7 +139,7 @@ if (preg_match('~^/b/(\d+)(/(\w+))?$~', $path, $m)) {
         $deal = $b['price_paid'] !== null && $b['saq_price'] !== null ? (float)$b['saq_price'] - (float)$b['price_paid'] : 0;
         $ph = $b['saq_code'] ? q('SELECT price FROM price_history WHERE saq_code = ? AND price IS NOT NULL ORDER BY d DESC LIMIT 12', [$b['saq_code']])->fetchAll(PDO::FETCH_COLUMN) : [];
         $h .= '<section class="fx-card pricebtn" data-id="' . $id . '" role="button" tabindex="0" aria-label="Historique des prix"><p class="fx-k"><span>Valeur</span>'
-            . ($deal >= max(0.01, (float)conf('bonne_affaire')) ? '<span class="good">payée ' . money($deal) . ' sous le prix SAQ</span>' : '<span>📈 historique</span>') . '</p>'
+            . ($deal >= max(0.01, (float)conf('bonne_affaire')) ? '<span class="good">payée ' . money($deal) . ' sous le prix SAQ</span>' : '<span>' . icon('courbe', 14) . ' historique</span>') . '</p>'
             . '<div class="fx-val"><div><small>SAQ</small><b>' . (money($b['saq_price']) ?: '?') . '</b></div><div><small>Payé</small><b>' . (money($b['price_paid']) ?: '?') . '</b></div></div>';
         if (count($ph) > 1) {
             $ph = array_reverse(array_map('floatval', $ph)); [$lo, $hi] = chart_range($ph);
@@ -167,7 +167,7 @@ if (preg_match('~^/b/(\d+)(/(\w+))?$~', $path, $m)) {
                : 'Propose-moi un cocktail avec ma bouteille « ' . $b['name'] . ' » (id ' . $id . '), faisable avec ce que j\'ai.';
     $h .= '<section class="fx-card"><p class="fx-k"><span>Avec cette bouteille</span><span>' . count($cks) . ' favori' . (count($cks) > 1 ? 's' : '') . '</span></p>';
     foreach (array_slice($cks, 0, (int)conf('avec_cocktails')) as $c) {
-        $h .= '<a class="fx-ck" href="/favoris#c' . $c['id'] . '"><span>🍸 ' . e($c['nom']) . '</span><small>' . ($c['miss'] ? 'il manque ' . $c['miss'] : 'faisable') . '</small></a>';
+        $h .= '<a class="fx-ck" href="/favoris#c' . $c['id'] . '"><span>' . icon('barmaide', 16) . ' ' . e($c['nom']) . '</span><small>' . ($c['miss'] ? 'il manque ' . $c['miss'] : 'faisable') . '</small></a>';
     }
     if (!$cks) $h .= '<p class="muted small">Aucun cocktail favori avec cette bouteille pour l\'instant.</p>';
     $h .= '</section>';   // le bouton Lexie est dans la barre du bas
@@ -209,8 +209,8 @@ if (preg_match('~^/b/(\d+)(/(\w+))?$~', $path, $m)) {
     $h .= '<div class="fx-dock">'
         . ($ro ? '<span class="fx-n">' . $qty . ' au bar</span>'
               : '<div class="qty" data-id="' . $id . '" data-name="' . e($b['name']) . '"><button data-d="-1" aria-label="Moins">−</button><b>' . $qty . '</b><button data-d="1" aria-label="Plus">+</button></div>')
-        . ($b['saq_code'] ? '<a class="fx-dk" href="' . e(saq_url($b['saq_code'])) . '" target="_blank" rel="noopener">↗ SAQ</a>' : '')
-        . '<a class="fx-dk lexie" href="/cocktails?say=' . rawurlencode($ask) . '">✨ ' . e(lexie_name()) . '</a></div>'
+        . ($b['saq_code'] ? '<a class="fx-dk" href="' . e(saq_url($b['saq_code'])) . '" target="_blank" rel="noopener">' . icon('externe', 16) . ' SAQ</a>' : '')
+        . '<a class="fx-dk lexie" href="/cocktails?say=' . rawurlencode($ask) . '">' . icon('barmaide', 18) . ' ' . e(lexie_name()) . '</a></div>'
         . '<meta name="csrf" content="' . csrf() . '">';
     page($b['name'], '<div class="fiche2">' . $h . '</div>');
 }

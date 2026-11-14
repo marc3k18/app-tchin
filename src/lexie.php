@@ -141,7 +141,7 @@ function lexie_reply(array $history, string $msg, bool $onlyStock = false, bool 
 function lexie_bubble(string $text, bool $small = false): string
 {
     return '<div class="msg lexie' . ($small ? ' small-av' : '') . '"><img class="av" src="/barmaide-img?v=' . e(setting('barmaide_v') ?: '1') . '" alt="">'
-        . '<div><div class="who">' . e(lexie_name()) . '<button type="button" class="speak" aria-label="Écouter">🔊</button></div><div class="bubble">' . nl2br(e($text)) . '</div></div></div>';
+        . '<div><div class="who">' . e(lexie_name()) . '<button type="button" class="speak" aria-label="Écouter">' . icon('haut-parleur', 18) . '</button></div><div class="bubble">' . nl2br(e($text)) . '</div></div></div>';
 }
 
 function me_bubble(string $text): string
@@ -153,7 +153,7 @@ function lexie_reply_html(array $res): string
 {
     $h = lexie_bubble($res['message'], true);
     if (!empty($res['achats'])) {
-        $h .= '<div class="card achats"><h3>🛒 À acheter</h3><ul>';
+        $h .= '<div class="card achats"><h3>' . icon('panier', 18) . ' À acheter</h3><ul>';
         foreach ($res['achats'] as $a) $h .= '<li><b>' . e($a['nom']) . '</b> : ' . e($a['raison']) . '</li>';
         $h .= '</ul></div>';
     }

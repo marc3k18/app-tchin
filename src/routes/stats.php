@@ -15,7 +15,7 @@ if ($path === '/stats') {
     $exp = q('SELECT id, name, qty, COALESCE(saq_price, price_paid) u FROM bottles WHERE qty > 0 AND COALESCE(saq_price, price_paid) IS NOT NULL ORDER BY u DESC LIMIT ' . (int)conf('stats_top'))->fetchAll();
     $vh = q('SELECT d, saq_value FROM value_history ORDER BY d')->fetchAll();
     $diff = (float)$val['vp'] - (float)$val['p'];
-    $h = '<h1>Statistiques</h1><section class="card"><h2>💰 Valeur du bar</h2><div class="kpis">'
+    $h = '<h1>Statistiques</h1><section class="card"><h2>' . icon('courbe') . ' Valeur du bar</h2><div class="kpis">'
         . '<div><b>' . money($val['v']) . '</b><span>au prix SAQ du jour</span></div>'
         . '<div><b>' . money($val['p']) . '</b><span>ce que tu as payé</span></div>'
         . '<div><b class="' . ($diff >= 0 ? 'up' : 'down') . '">' . ($diff >= 0 ? '+' : '−') . money(abs($diff)) . '</b><span>écart de prix SAQ depuis tes achats</span></div>'

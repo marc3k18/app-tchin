@@ -26,7 +26,7 @@ function conf_defs(): array
         . "🛒 Quoi acheter? | Qu'est-ce que je devrais acheter pour faire plus de cocktails?";
 
     return $d = [
-        'lexie' => ['🍸 Lexie : personnalité', [
+        'lexie' => ['Lexie : personnalité', [
             'lexie_instructions' => ['textarea', (string)@file_get_contents(__DIR__ . '/lexie_defaut.txt'), 'Ses instructions',
                 'Tout ce que Lexie sait sur son rôle, son ton et ses règles. Gemini lit ce texte avant chaque réponse. Mots remplacés automatiquement : {NOM} (son nom), {USAGER} (ton prénom), {MOMENT} (jour, heure et ambiance), {QUAND} (ce matin, ce midi, ce soir…), {VEDETTE} (bouteilles pigées au hasard), {DONNEES} (ton bar, ton frigo, tes goûts). Garde {DONNEES}, sinon elle ne connaît plus ton bar.', ['rows' => 18, 'reset' => true]],
             'lexie_accueil' => ['text', 'Salut {USAGER}, c\'est {NOM}. Qu\'est-ce que je te prépare {QUAND}?', 'Accueil',
@@ -38,7 +38,7 @@ function conf_defs(): array
             'lexie_stock_defaut' => ['bool', 1, '« Seulement ce que j\'ai » activé au départ',
                 'Position de l\'interrupteur la première fois qu\'un appareil ouvre la page. Ensuite, chaque appareil garde son propre choix.'],
         ]],
-        'gemini' => ['🧠 Lexie : cerveau et voix', [
+        'gemini' => ['Lexie : cerveau et voix', [
             'gemini_fallback' => ['text', 'gemini-3.5-flash-lite', 'Modèle de secours (plan B)',
                 'Si le modèle principal de Gemini est surchargé ou trop lent, Tchin repose la question à celui-ci. Prends un modèle léger et toujours disponible. Laisse vide pour ne pas avoir de plan B.'],
             'gemini_delai' => ['int', 20, 'Délai avant le plan B (secondes)', 'Combien de temps on attend le modèle principal avant de passer au modèle de secours.', ['min' => 5, 'max' => 60]],
@@ -46,23 +46,23 @@ function conf_defs(): array
             'lexie_memoire' => ['int', 12, 'Mémoire de la conversation', 'Combien de messages précédents Lexie relit pour suivre la conversation. Plus haut : elle se souvient mieux, mais répond un peu moins vite.', ['min' => 2, 'max' => 40]],
             'lexie_garde' => ['int', 30, 'Messages gardés à l\'écran', 'Combien de messages restent affichés dans la page Barmaide avant que les plus vieux disparaissent.', ['min' => 10, 'max' => 100]],
             'lexie_msg_max' => ['int', 500, 'Longueur maximale d\'un message', 'Nombre de caractères maximum qu\'on peut écrire à Lexie en un message.', ['min' => 100, 'max' => 2000]],
-            'lexie_gouts' => ['int', 20, 'Cocktails aimés dont elle tient compte', 'Combien de tes derniers cocktails 👍 et 👎 Lexie connaît pour deviner tes goûts.', ['min' => 0, 'max' => 100]],
+            'lexie_gouts' => ['int', 20, 'Cocktails aimés dont elle tient compte', 'Combien de tes derniers cocktails aimés ou pas aimés Lexie connaît pour deviner tes goûts.', ['min' => 0, 'max' => 100]],
             'lexie_vedettes' => ['int', 4, 'Bouteilles en vedette', 'À chaque message, Tchin pige ce nombre de bouteilles au hasard et Lexie doit en mettre au moins une en valeur. Ça l\'empêche de toujours proposer la même chose.', ['min' => 0, 'max' => 10]],
             'voix_vitesse' => ['float', 1.05, 'Vitesse de la voix', 'Vitesse quand Lexie parle avec la voix du téléphone. 1 = normal, 1,2 = plus vite, 0,8 = plus lent.', ['min' => 0.5, 'max' => 2, 'step' => 0.05]],
             'voix_tonalite' => ['float', 1.15, 'Tonalité de la voix', 'Plus haut = voix plus aiguë et pétillante. 1 = voix normale du téléphone.', ['min' => 0.5, 'max' => 2, 'step' => 0.05]],
         ]],
-        'moments' => ['🕐 Moments de la journée', [
+        'moments' => ['Moments de la journée', [
             'heure_party_fin' => ['int', 3, 'Fin du party (heure)', 'Jusqu\'à cette heure du matin, Lexie considère que la soirée de la veille continue.', ['min' => 0, 'max' => 6]],
             'heure_dejeuner' => ['int', 7, 'Début du déjeuner', 'À partir de cette heure, Lexie pense brunch, mimosa, café arrangé ou sans alcool. Entre la fin du party et cette heure, c\'est la fin de nuit : doux et tranquille.', ['min' => 4, 'max' => 11]],
             'heure_aprem' => ['int', 11, 'Début de l\'après-midi', 'À partir de cette heure, Lexie propose du léger et rafraîchissant.', ['min' => 10, 'max' => 15]],
             'heure_soir' => ['int', 17, 'Début de la soirée', 'À partir de cette heure, c\'est l\'heure de l\'apéro et des cocktails.', ['min' => 14, 'max' => 21]],
         ]],
-        'invites' => ['🎟️ Invités', [
+        'invites' => ['Invités', [
             'invite_duree_h' => ['int', 24, 'Durée du lien invité (heures)', 'Combien de temps un lien invité fonctionne après sa création. Après, il faut en créer un nouveau.', ['min' => 1, 'max' => 168]],
             'invite_lexie_h' => ['int', 10, 'Messages à Lexie par heure', 'Combien de messages on peut envoyer à Lexie par heure avec un même lien invité. La limite est par lien : tous ceux qui utilisent le même lien la partagent. Ça protège ta clé Gemini.', ['min' => 1, 'max' => 100]],
             'invite_voit_notes' => ['bool', 1, 'Les invités voient tes notes de dégustation', 'Si c\'est activé, tes notes écrites dans une fiche apparaissent aux invités, dans la section Détails.'],
         ]],
-        'bouteilles' => ['🍾 Bouteilles et affichage', [
+        'bouteilles' => ['Bouteilles et affichage', [
             'frigo' => ['textarea', $kitchen, 'Liste du frigo', 'Les ingrédients proposés dans « Mon frigo ». Une ligne par groupe : le nom du groupe, deux-points, puis les ingrédients séparés par des virgules.', ['rows' => 12, 'reset' => true]],
             'gouter_jours' => ['int', 90, '« À goûter » après (jours)', 'Une bouteille fragile ouverte depuis plus longtemps reçoit l\'étiquette ⏳ à goûter, pour te rappeler qu\'elle peut perdre ses saveurs.', ['min' => 7, 'max' => 730]],
             'gouter_familles' => ['text', 'vermouth, crème, vin, porto, xérès', 'Familles fragiles', 'Les mots qui rendent une bouteille fragile une fois ouverte (cherchés dans son type et sa catégorie). Sépare-les par des virgules.'],
@@ -77,7 +77,7 @@ function conf_defs(): array
             'resultats_cocktails' => ['int', 8, 'Résultats de recherche : cocktails', 'Combien de cocktails la loupe en haut affiche au maximum.', ['min' => 0, 'max' => 30]],
             'stats_top' => ['int', 5, 'Palmarès dans Stats', 'Combien de bouteilles dans « Les plus précieuses » et « Les plus populaires ».', ['min' => 3, 'max' => 20]],
         ]],
-        'saq' => ['🏷️ SAQ et notifications', [
+        'saq' => ['SAQ et notifications', [
             'saq_jour' => ['jour', 2, 'Jour de la mise à jour SAQ', 'Le jour où Tchin vérifie les prix, la disponibilité, les promos et les notes SAQ. La circulaire commence le lundi, alors le mardi est un bon choix.'],
             'saq_heure' => ['time', '06:30', 'Heure de la mise à jour SAQ', 'L\'heure où la vérification commence. Elle prend environ 2 minutes.'],
             'promo_baisse' => ['float', 0.5, 'Baisse minimale pour une promo ($)', 'Si le prix baisse d\'au moins ce montant par rapport au plus haut prix récent, c\'est considéré comme une promo, même sans l\'étiquette de la SAQ.', ['min' => 0.01, 'max' => 20, 'step' => 0.25]],
@@ -87,7 +87,7 @@ function conf_defs(): array
             'notif_alerte' => ['bool', 1, 'Alerte si la SAQ ne répond plus', 'Une notification si une bonne partie des bouteilles n\'a pas pu être vérifiée. Souvent signe que le site de la SAQ a changé.'],
             'alerte_pct' => ['int', 30, 'Seuil de l\'alerte (%)', 'Le pourcentage de bouteilles sans réponse à partir duquel l\'alerte part.', ['min' => 5, 'max' => 100]],
         ]],
-        'securite' => ['🔒 Sécurité et limites', [
+        'securite' => ['Sécurité et limites', [
             'max_tentatives' => ['int', 10, 'Tentatives par adresse avant blocage', 'Après ce nombre de mauvais mots de passe venant d\'une même adresse Internet, la connexion est bloquée un moment.', ['min' => 3, 'max' => 50]],
             'max_tentatives_usager' => ['int', 50, 'Tentatives par nom d\'usager', 'Même chose, mais pour un nom d\'usager, toutes adresses confondues. Protège contre les attaques venant de plusieurs endroits.', ['min' => 10, 'max' => 500]],
             'blocage_min' => ['int', 15, 'Durée du blocage (minutes)', 'Combien de temps la connexion reste bloquée après trop de tentatives.', ['min' => 1, 'max' => 1440]],
@@ -169,8 +169,9 @@ function kitchen_groups(): array
 function conf_form(string $group): string
 {
     [$title, $items] = conf_defs()[$group];
+    $ico = ['lexie' => 'barmaide', 'gemini' => 'bulle', 'moments' => 'horloge', 'invites' => 'billet', 'bouteilles' => 'bouteille', 'saq' => 'promo', 'securite' => 'cadenas'][$group] ?? '';
     $jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-    $h = '<details class="card cfg" id="cfg-' . e($group) . '"><summary>' . e($title) . '</summary><form method="post" action="/admin/reglages/' . e($group) . '">' . csrf_field();
+    $h = '<details class="card cfg" id="cfg-' . e($group) . '"><summary><span>' . ($ico ? icon($ico) . ' ' : '') . e($title) . '</span></summary><form method="post" action="/admin/reglages/' . e($group) . '">' . csrf_field();
     foreach ($items as $k => $d) {
         [$type, $def, $label, $help] = $d;
         $o = $d[4] ?? [];

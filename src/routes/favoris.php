@@ -73,7 +73,7 @@ if ($path === '/favoris' || $path === '/favoris/imprimer') {
         $h .= '</div>';
     }
     $h .= '<div class="bar-head"><h2 class="group">Mes cocktails <span class="muted">' . count($rows) . '</span></h2>' . ($rows ? '<a class="btn small ghost" href="/favoris/imprimer" target="_blank">Carte imprimable</a>' : '') . '</div>';
-    if (!$rows) $h .= '<p class="muted">Mets un 👍 sur les cocktails que tu aimes dans la page Barmaide.</p>';
+    if (!$rows) $h .= '<p class="muted">Mets un ' . icon('pouce', 16) . ' sur les cocktails que tu aimes dans la page Barmaide.</p>';
     foreach ($rows as $r) {
         $h .= str_replace(['<article class="card cocktail">', '</article>'], ['<article class="card cocktail" id="c' . $r['id'] . '">', '<form method="post" action="/favoris/' . $r['id'] . '/supprimer" data-confirm="Retirer ce favori?">' . csrf_field() . '<button class="btn small ghost">Retirer</button></form></article>'], cocktail_card(json_decode($r['body'], true), (int)$r['id'], $r['liked'] !== null ? (int)$r['liked'] : null));
     }

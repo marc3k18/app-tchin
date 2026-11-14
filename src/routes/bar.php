@@ -66,7 +66,7 @@ if ($path === '/') {
         foreach ($list as $b) {
             $qty = (int)$b['qty'];
             $badges = ($qty > 1 ? '<span class="vt-n">×' . $qty . '</span>' : '') . ($qty <= 0 ? '<span class="vt-n dry">à sec</span>' : '');
-            $flags = (!$guest && $b['promo_price'] !== null ? '<span class="vt-f promo" title="En promo">🏷️</span>' : '') . (taste_tag($b) ? '<span class="vt-f" title="À goûter">⏳</span>' : '');
+            $flags = (!$guest && $b['promo_price'] !== null ? '<span class="vt-f promo" title="En promo" role="img" aria-label="En promo">' . icon('promo', 13) . '</span>' : '') . (taste_tag($b) ? '<span class="vt-f" title="À goûter" role="img" aria-label="À goûter">' . icon('sablier', 13) . '</span>' : '');
             $h .= '<a class="tile' . ($qty <= 0 ? ' dry' : '') . '" href="/b/' . $b['id'] . '" data-name="' . e(mb_strtolower($b['name'] . ' ' . $b['family'] . ' ' . $b['subtype'] . ' ' . ($twins[(int)$b['id']] ?? ''))) . '">'
                 . '<span class="vt-ph"><img src="' . photo_url($b) . '" alt="" loading="lazy">' . $badges
                 . ($flags ? '<span class="vt-flags">' . $flags . '</span>' : '')
@@ -187,7 +187,7 @@ if ($path === '/ajouter') {
     $sh .= '</section>';
     $auto = isset($_GET['scan']) ? '1' : '0';
     $scan = '<section class="card scanner" id="scanner" data-auto="' . $auto . '"><h2>Scanner le code-barres</h2>'
-        . '<button type="button" class="btn" id="sc-start">📷 Ouvrir la caméra</button><button type="button" class="btn ghost" id="sc-stop" hidden>✕ Fermer la caméra</button>'
+        . '<button type="button" class="btn" id="sc-start">' . icon('camera', 18) . ' Ouvrir la caméra</button><button type="button" class="btn ghost" id="sc-stop" hidden>✕ Fermer la caméra</button>'
         . '<div class="cam" id="sc-cam" hidden><video id="sc-video" playsinline muted></video><div class="aim"></div></div>'
         . '<p class="muted small" id="sc-status"></p><div id="sc-result"></div>'
         . '<details><summary class="muted small">Entrer le code-barres à la main</summary><form id="sc-manual" class="row"><input id="sc-code" inputmode="numeric" placeholder="00628011553164"><button class="btn small">Chercher</button></form></details>'
@@ -224,7 +224,7 @@ if ($path === '/acheter') {
     $h = '<h1>À sec</h1>';
     $promos = q('SELECT * FROM bottles WHERE promo_price IS NOT NULL ORDER BY (liked = 1) DESC, name')->fetchAll();
     if ($promos) {
-        $h .= '<section class="card promos"><h2>🏷️ En promo à la SAQ</h2>';
+        $h .= '<section class="card promos"><h2>' . icon('promo') . ' En promo à la SAQ</h2>';
         foreach ($promos as $b) $h .= '<div class="buy"><img src="' . photo_url($b) . '" alt=""><div><a href="/b/' . $b['id'] . '"><b>' . e($b['name']) . '</b></a><div class="muted small">' . e(implode(' · ', array_filter([$b['format'], money($b['promo_price'])]))) . '</div></div></div>';
         $h .= '</section>';
     }
