@@ -446,7 +446,7 @@ document.addEventListener('click', async (ev) => {
   const refresh = async () => {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
-    st.textContent = sub ? 'Activées sur cet appareil ✅' : 'Pas activées sur cet appareil.';
+    st.textContent = sub ? 'Activées sur cet appareil.' : 'Pas activées sur cet appareil.';
     on.textContent = sub ? 'Désactiver' : 'Activer les notifications';
     on.classList.toggle('ghost', !!sub); test.hidden = !sub;
   };
@@ -467,7 +467,7 @@ document.addEventListener('click', async (ev) => {
   });
   test.addEventListener('click', async () => {
     test.disabled = true;
-    try { const j = await (await post('/push/test')).json(); st.textContent = j.sent ? 'Notification envoyée! 📬' : 'Échec : ' + (j.error || ''); }
+    try { const j = await (await post('/push/test')).json(); st.textContent = j.sent ? 'Notification envoyée!' : 'Échec : ' + (j.error || ''); }
     catch (_) { st.textContent = 'Échec de l\'envoi.'; } finally { test.disabled = false; }
   });
   refresh().catch(() => {});
@@ -622,7 +622,7 @@ document.addEventListener('click', async (ev) => {
       h += '<p class="gs-h">Bouteilles</p>' + j.bottles.map((b) => `<a class="gs-item" href="${esc(b.url)}"><img src="${esc(b.photo)}" alt=""><span><b>${esc(b.name)}</b><span class="muted small">${esc(b.sub)}${b.stars ? ' · ' + '★'.repeat(b.stars) : ''}</span></span></a>`).join('');
     }
     if (j.cocktails.length) {
-      h += '<p class="gs-h">Mes cocktails</p>' + j.cocktails.map((c) => `<a class="gs-item" href="${esc(c.url)}"><span class="gs-ico">🍸</span><span><b>${esc(c.name)}</b></span></a>`).join('');
+      h += '<p class="gs-h">Mes cocktails</p>' + j.cocktails.map((c) => `<a class="gs-item" href="${esc(c.url)}"><span class="gs-ico"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5h16l-8 8.5z"/><path d="M12 13v7M8 20h8M15.5 4.5l2-2.5"/></svg></span><span><b>${esc(c.name)}</b></span></a>`).join('');
     }
     res.innerHTML = h;
   };
