@@ -1,9 +1,12 @@
 <?php
 declare(strict_types=1);
 
+/** Modèle Gemini utilisé quand aucun n'est enregistré dans les réglages. */
+const GEMINI_MODELE_DEFAUT = 'gemini-3.5-flash';
+
 function gemini_json(string $prompt, array $schema, float $temperature = 0.8): ?array
 {
-    $model = cfg('gemini_model', 'GEMINI_MODEL', 'gemini-3.5-flash-lite');
+    $model = cfg('gemini_model', 'GEMINI_MODEL', GEMINI_MODELE_DEFAUT);
     $r = http_request("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent", [
         'headers' => ['x-goog-api-key: ' . cfg('gemini_key', 'GEMINI_API_KEY')],
         'json' => [

@@ -12,7 +12,7 @@ if ($post) {
         case '/gemini':
             $key = trim((string)($_POST['gemini_key'] ?? ''));
             if ($key !== '') setting('gemini_key', mb_substr($key, 0, 200));
-            setting('gemini_model', preg_replace('~[^a-z0-9.\-]~', '', strtolower((string)($_POST['gemini_model'] ?? ''))) ?: 'gemini-3.5-flash-lite');
+            setting('gemini_model', preg_replace('~[^a-z0-9.\-]~', '', strtolower((string)($_POST['gemini_model'] ?? ''))) ?: GEMINI_MODELE_DEFAUT);
             flash('Réglages Gemini enregistrés.');
             redirect('/admin');
         case '/gemini/test':
@@ -157,7 +157,7 @@ $h .= '<section class="card"><h2>Barmaide</h2><form method="post" action="/admin
 $h .= '<section class="card"><h2>Gemini</h2><form method="post" action="/admin/gemini">' . csrf_field()
     . '<label>Clé API <span class="muted small">' . ($key ? 'enregistrée, se termine par ' . e(substr($key, -4)) : 'aucune') . '</span>'
     . '<input type="password" name="gemini_key" autocomplete="off" placeholder="Laisser vide pour garder la clé actuelle"></label>'
-    . '<label>Modèle<input name="gemini_model" value="' . e(cfg('gemini_model', 'GEMINI_MODEL', 'gemini-3.5-flash-lite')) . '"></label>'
+    . '<label>Modèle<input name="gemini_model" value="' . e(cfg('gemini_model', 'GEMINI_MODEL', GEMINI_MODELE_DEFAUT)) . '"></label>'
     . '<button class="btn">Enregistrer</button></form>'
     . '<form method="post" action="/admin/gemini/test" class="spaced">' . csrf_field() . '<button class="btn small ghost">Tester Gemini</button></form></section>';
 

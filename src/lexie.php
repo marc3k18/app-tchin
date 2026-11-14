@@ -104,7 +104,7 @@ function lexie_reply(array $history, string $msg, bool $onlyStock = false, bool 
 
     // Plan B : si le modèle principal est surchargé ou trop lent, on passe au modèle léger
     $clean = fn(string $m): string => (string)preg_replace('~[^a-z0-9.\-]~', '', strtolower(trim($m)));   // va dans l'URL de l'API
-    $models = array_values(array_unique(array_filter([$clean(cfg('gemini_model', 'GEMINI_MODEL', 'gemini-3.5-flash')), $clean((string)conf('gemini_fallback'))])));
+    $models = array_values(array_unique(array_filter([$clean(cfg('gemini_model', 'GEMINI_MODEL', GEMINI_MODELE_DEFAUT)), $clean((string)conf('gemini_fallback'))])));
     // Budget total : tous les essais, tous modèles confondus, tiennent dans LEXIE_BUDGET secondes.
     $fin = microtime(true) + LEXIE_BUDGET;
     $r = ['code' => 0, 'body' => null];
