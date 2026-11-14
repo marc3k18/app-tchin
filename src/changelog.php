@@ -1,12 +1,25 @@
 <?php
 declare(strict_types=1);
 
-const APP_VERSION = '1.18.0';
+const APP_VERSION = '1.19.0';
 
 /** Journal des changements, la version la plus récente en premier. */
 function changelog(): array
 {
     return [
+        ['1.19.0', '2026-11-14', [
+            'Session expirée ou réseau coupé : toucher +, −, une étoile, un niveau, un arôme ou le frigo affiche maintenant un message clair, avec un bouton Recharger quand il faut te reconnecter. Avant, rien ne se passait et rien n\'était enregistré.',
+            'Mise à jour SAQ du mardi : une bouteille ou une notification en erreur ne bloque plus les autres. Elle apparaît dans « Pas de réponse de la SAQ ».',
+            'Icônes : de vraies icônes au trait, de la couleur du texte, à la place des émojis (navigation, menu, fiche, Barmaide, Mon compte, administration). Les émojis restent dans les messages de Lexie et les suggestions.',
+            'Fiche : les arômes de dégustation sont enfin là. Touche ceux que tu sens, ils restent choisis. Tes invités voient ceux que tu as choisis.',
+            'Fiche d\'une bouteille ajoutée sans la SAQ : tu peux corriger son nom, son format et son degré.',
+            'Scanner : une bouteille déjà au bar est reconnue même quand la SAQ garde un autre code-barres, avec +1 et −1. Pendant une recherche lente à la SAQ, les autres pages ne gèlent plus.',
+            'Confirmations : la même fenêtre aux couleurs de Tchin partout, aussi pour supprimer une bouteille ou retirer un favori.',
+            'Thème sombre déclaré au navigateur : listes déroulantes, sélecteur d\'heure et barres de défilement sont sombres.',
+            'Clés d\'accès : seuls les messages prévus pour toi sont affichés, les détails techniques vont au journal du serveur.',
+            'Administration : « Durée d\'une connexion » est limitée à 30 jours (le serveur efface les connexions inactives après ce délai). Le texte de l\'import JSON dit exactement ce qu\'il reprend.',
+            'En coulisses : moins de requêtes à la base, code mort retiré, un seul modèle Gemini par défaut, tests automatiques des calculs, et un README avec la configuration du serveur.',
+        ]],
         ['1.18.0', '2026-11-11', [
             'Sécurité : ajouter ou retirer une clé d\'accès, désactiver le mot de passe ou changer quelque chose dans l\'administration redemande ton mot de passe ou ta clé si ta connexion date de plus de 10 minutes. Le délai se règle dans l\'administration.',
             'Prix payé : « 24,95 » avec une virgule est accepté, avec ou sans $. Un prix invalide affiche un message au lieu d\'être ignoré en silence.',
