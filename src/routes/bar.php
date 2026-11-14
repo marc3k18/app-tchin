@@ -11,7 +11,7 @@ if ($path === '/scan/lookup' && $post) {
     session_write_close();   // la recherche à la SAQ peut être lente : on ne bloque pas les autres pages
     $code = (string)(json_in()['code'] ?? '');
     if (cup_norm($code) === '') json_out(['error' => 'Code-barres invalide.'], 400);
-    $local = fn(array $b): array => ['local' => ['id' => (int)$b['id'], 'name' => $b['name'], 'qty' => (int)$b['qty'], 'format' => $b['format'], 'photo' => $b['image'] ? '/photo/' . $b['id'] : '/logo-icon.png?v=2']];
+    $local = fn(array $b): array => ['local' => ['id' => (int)$b['id'], 'name' => $b['name'], 'qty' => (int)$b['qty'], 'format' => $b['format'], 'photo' => $b['image'] ? '/photo/' . $b['id'] : '/logo-icon.png?v=3']];
     if ($b = cup_find_local($code)) json_out($local($b));
     if ($p = cup_find_saq($code)) {
         // La SAQ garde parfois un autre code-barres que celui de la bouteille : elle est peut-être déjà au bar

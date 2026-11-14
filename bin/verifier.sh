@@ -42,7 +42,19 @@ bak=$(find "$APP/public" "$APP/src" "$APP/bin" -name '*.bak*' -print -quit)
 [ -z "$bak" ] || ko "copie de sauvegarde trouvée : $bak (git sert d'historique)"
 ok "aucun fichier .bak"
 
-echo "3. Test de fumée"
+echo "3. Versions des fichiers statiques"
+# Les fichiers statiques ont un cache d'un an et le service worker les garde : un numéro oublié laisse l'ancien code sur le téléphone.
+vs=$(grep -oE 'app\.(css|js)\?v=[0-9]+' "$APP/src/views.php" | sort -u)
+[ "$(echo "$vs" | grep -c .)" = 2 ] || ko "src/views.php doit contenir une version de app.css et une de app.js"
+for v in $vs; do
+    grep -qF "$v" "$APP/public/sw.js" || ko "$v est dans src/views.php mais pas dans public/sw.js"
+done
+ver=$(grep -oP "const APP_VERSION = '\K[^']+" "$APP/src/changelog.php")
+[ -n "$ver" ] || ko "APP_VERSION introuvable dans src/changelog.php"
+grep -qF "tchin-v$ver" "$APP/public/sw.js" || ko "le CACHE de public/sw.js ne contient pas tchin-v$ver"
+ok "$(echo $vs) et tchin-v$ver concordent"
+
+echo "4. Test de fumée"
 attend /login 200
 c=$(req /)
 [ "$c" = 302 ] || ko "/ répond $c au lieu de 302"
@@ -57,7 +69,7 @@ for f in /app.css /app.js /sw.js /print.css /favicon.png /icon-192.png /logo-ico
     attend "$f" 200
 done
 
-echo "4. Fichiers non autorisés refusés"
+echo "5. Fichiers non autorisés refusés"
 t="$APP/public/zz-verif-$$.php.bak"
 echo '<?php // test' > "$t"
 c=$(req "/$(basename "$t")")

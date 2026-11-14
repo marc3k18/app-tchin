@@ -95,7 +95,7 @@ function page(string $title, string $body, string $active = ''): never
 
 function photo_url(array $b): string
 {
-    if (!$b['image']) return '/logo-icon.png?v=2';
+    if (!$b['image']) return '/logo-icon.png?v=3';
     return '/p/' . (int)$b['id'] . '-' . photo_hash((int)$b['id'], (string)$b['image']) . '.jpg';
 }
 
