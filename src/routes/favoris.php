@@ -10,13 +10,6 @@ if ($path === '/vote' && $post) {
     $v = (int)($in['v'] ?? 0);
     $v = $v > 0 ? 1 : ($v < 0 ? -1 : 0);
     $id = (int)($in['id'] ?? 0);
-    if (($in['type'] ?? '') === 'b') {
-        $cur = q('SELECT liked FROM bottles WHERE id = ?', [$id])->fetchColumn();
-        if ($cur === false) json_out(['error' => 'Introuvable'], 404);
-        $new = ($cur !== null && (int)$cur === $v) ? null : $v;
-        q('UPDATE bottles SET liked = ? WHERE id = ?', [$new, $id]);
-        json_out(['liked' => $new, 'id' => $id]);
-    }
     if (($in['type'] ?? '') === 'c') {
         if ($id === 0) {
             if ($v === 0) json_out(['error' => 'Vote invalide'], 400);

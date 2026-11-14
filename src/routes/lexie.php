@@ -59,11 +59,6 @@ if ($path === '/lexie/nouveau' && $post) {
     redirect('/cocktails');
 }
 if ($path === '/cocktails') {
-    if ($post && !empty($_POST['pantry_save'])) {
-        setting('pantry', mb_substr(str_replace("\r", '', (string)($_POST['pantry'] ?? '')), 0, 3000));
-        flash('Liste de la cuisine enregistrée.');
-        redirect('/cocktails');
-    }
     $nom = lexie_name();
     $h = '<div class="chat" id="chat" data-rate="' . (float)conf('voix_vitesse') . '" data-pitch="' . (float)conf('voix_tonalite') . '">'
         . '<div class="msg lexie hero"><img class="av" src="/barmaide-img?v=' . e(setting('barmaide_v') ?: '1') . '" alt="' . e($nom) . '">'

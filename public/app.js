@@ -80,24 +80,10 @@ window.tchinOups = (e) => {
     } catch (e) { tchinOups(e); } finally { btn.disabled = false; }
   });
 
-  // Recherche dans l'inventaire
-  document.querySelectorAll('[data-filter]').forEach((inp) => {
-    inp.addEventListener('input', () => {
-      const t = inp.value.trim().toLowerCase();
-      document.querySelectorAll(inp.dataset.filter).forEach((el) => {
-        el.style.display = !t || (el.dataset.name || '').includes(t) ? '' : 'none';
-      });
-    });
-  });
-
-  // Confirmations et attente
+  // Confirmations
   document.addEventListener('submit', (ev) => {
     const f = ev.target;
     if (f.dataset.confirm && !confirm(f.dataset.confirm)) { ev.preventDefault(); return; }
-    if (f.dataset.busy) {
-      const b = f.querySelector('button');
-      if (b) { b.disabled = true; b.textContent = f.dataset.busy; }
-    }
   });
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -490,7 +476,7 @@ document.addEventListener('click', async (ev) => {
   if (!btn) return;
   const box = btn.closest('.level');
   if (btn.dataset.l === 'vide') {
-    const q = document.querySelector('.fx-dock .qty, .fiche-acts .qty');
+    const q = document.querySelector('.fx-dock .qty');
     const out = q?.querySelector('b');
     const n = Number(out?.textContent || 0), nom = q?.dataset.name || 'cette bouteille';
     if (n <= 0) return;
@@ -563,7 +549,7 @@ document.addEventListener('click', async (ev) => {
     document.body.appendChild(dlg);
   };
   document.addEventListener('click', (ev) => {
-    const im = ev.target.closest('.fiche img.photo, .fx-pic');
+    const im = ev.target.closest('.fx-pic');
     if (!im) return;
     if (!dlg) build();
     img.src = im.currentSrc || im.src;

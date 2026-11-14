@@ -53,7 +53,7 @@ attend /sante 200
 [ "$(cat "$TMP/b")" = ok ] || ko "/sante ne répond pas ok"
 ! grep -qi '^set-cookie' "$TMP/h" || ko "/sante envoie un cookie"
 ok "/sante répond ok, sans cookie"
-for f in /app.css /app.js /sw.js /print.css /favicon.png /icon-192.png /logo-icon.png /logo-tchin.png /logo-tchin.webp /barmaide.svg; do
+for f in /app.css /app.js /sw.js /print.css /favicon.png /icon-192.png /logo-icon.png /logo-tchin.png /barmaide.svg; do
     attend "$f" 200
 done
 
