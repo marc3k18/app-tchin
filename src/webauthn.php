@@ -170,12 +170,20 @@ function wa_register_options(array $u): array
     ];
 }
 
+/** Champ texte reçu du navigateur. Un autre type (tableau, nombre) est refusé proprement au lieu de produire un avertissement PHP. */
+function wa_str(array $in, string $k): string
+{
+    $v = $in[$k] ?? '';
+    if (!is_string($v)) throw new RuntimeException('Réponse de la clé d\'accès invalide.');
+    return $v;
+}
+
 function wa_register_verify(array $u, array $in, string $name): void
 {
     $challenge = wa_take_challenge('reg');
-    $clientJson = b64u_dec((string)($in['clientDataJSON'] ?? ''));
+    $clientJson = b64u_dec(wa_str($in, 'clientDataJSON'));
     $o = 0;
-    $att = cbor_decode(b64u_dec((string)($in['attestationObject'] ?? '')), $o);
+    $att = cbor_decode(b64u_dec(wa_str($in, 'attestationObject')), $o);
     if (!is_array($att) || !isset($att['authData'])) throw new RuntimeException('Attestation invalide');
     $ad = wa_parse_auth_data($att['authData']);
     wa_check_common($ad, $clientJson, 'webauthn.create', $challenge);
@@ -208,16 +216,16 @@ function wa_reauth_options(int $uid): array
 function wa_login_verify(array $in, string $purpose = 'auth', ?int $mustBe = null): int
 {
     $challenge = wa_take_challenge($purpose);
-    $credId = (string)($in['id'] ?? '');
+    $credId = wa_str($in, 'id');
     $pk = q('SELECT * FROM passkeys WHERE cred_id = ?', [$credId])->fetch();
     if (!$pk) throw new RuntimeException('Clé d\'accès inconnue.');
     if ($mustBe !== null && (int)$pk['user_id'] !== $mustBe) throw new RuntimeException('Cette clé d\'accès n\'est pas à toi.');
-    $clientJson = b64u_dec((string)($in['clientDataJSON'] ?? ''));
-    $authData = b64u_dec((string)($in['authenticatorData'] ?? ''));
-    $sig = b64u_dec((string)($in['signature'] ?? ''));
+    $clientJson = b64u_dec(wa_str($in, 'clientDataJSON'));
+    $authData = b64u_dec(wa_str($in, 'authenticatorData'));
+    $sig = b64u_dec(wa_str($in, 'signature'));
     $ad = wa_parse_auth_data($authData);
     wa_check_common($ad, $clientJson, 'webauthn.get', $challenge);
-    if (!empty($in['userHandle']) && b64u_dec((string)$in['userHandle']) !== pack('N', (int)$pk['user_id'])) throw new RuntimeException('Usager invalide');
+    if (!empty($in['userHandle']) && b64u_dec(wa_str($in, 'userHandle')) !== pack('N', (int)$pk['user_id'])) throw new RuntimeException('Usager invalide');
     $ok = openssl_verify($authData . hash('sha256', $clientJson, true), $sig, $pk['public_key'], OPENSSL_ALGO_SHA256);
     if ($ok !== 1) throw new RuntimeException('Signature invalide');
     $count = (int)$ad['signCount'];

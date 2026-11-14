@@ -68,7 +68,7 @@ if ($path === '/passkey/register/verify' && $post) {
     require_recent_auth('/compte');
     $in = json_in();
     try {
-        wa_register_verify(user(), $in, trim((string)($in['name'] ?? '')));
+        wa_register_verify(user(), $in, is_string($in['name'] ?? null) ? trim($in['name']) : '');
     } catch (Throwable $ex) {
         json_out(['error' => wa_error_message($ex)], 400);
     }
