@@ -56,6 +56,15 @@ function cbor_decode(string $d, int &$o = 0, int $depth = 0): mixed
     throw new RuntimeException('CBOR type non géré');
 }
 
+/** Message montré à l'usager : seulement ceux rédigés pour lui (RuntimeException de ce fichier). Le reste va au journal. */
+function wa_error_message(Throwable $ex): string
+{
+    // PDOException hérite de RuntimeException : on l'exclut explicitement
+    if ($ex instanceof RuntimeException && !($ex instanceof PDOException)) return $ex->getMessage();
+    error_log('Tchin clé d\'accès : ' . $ex::class . ' : ' . $ex->getMessage());
+    return 'La clé d\'accès a été refusée. Réessaie.';
+}
+
 function cbor_len(string $d, int &$o, int $ai): int
 {
     if ($ai < 24) return $ai;

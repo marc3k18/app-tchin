@@ -14,7 +14,7 @@ if ($path === '/confirmer/cle/verify' && $post) {
         wa_login_verify(json_in(), 'reauth', $uid);
     } catch (Throwable $ex) {
         record_attempt($un, false);
-        json_out(['error' => $ex->getMessage()], 400);
+        json_out(['error' => wa_error_message($ex)], 400);
     }
     record_attempt($un, true);
     $_SESSION['auth_at'] = time();
@@ -70,7 +70,7 @@ if ($path === '/passkey/register/verify' && $post) {
     try {
         wa_register_verify(user(), $in, trim((string)($in['name'] ?? '')));
     } catch (Throwable $ex) {
-        json_out(['error' => $ex->getMessage()], 400);
+        json_out(['error' => wa_error_message($ex)], 400);
     }
     flash('Clé d\'accès ajoutée. Tu peux maintenant entrer avec ton pouce.');
     json_out(['ok' => true]);

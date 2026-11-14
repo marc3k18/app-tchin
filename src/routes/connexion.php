@@ -53,7 +53,7 @@ if ($path === '/passkey/login/verify' && $post) {
         $id = wa_login_verify(json_in());
     } catch (Throwable $ex) {
         record_attempt('(clé)', false);
-        json_out(['error' => $ex->getMessage()], 400);
+        json_out(['error' => wa_error_message($ex)], 400);
     }
     record_attempt('(clé) ' . q('SELECT username FROM users WHERE id = ?', [$id])->fetchColumn(), true);
     login_as($id);
