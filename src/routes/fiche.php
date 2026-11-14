@@ -73,10 +73,19 @@ if (preg_match('~^/b/(\d+)(/(\w+))?$~', $path, $m)) {
         $paid = (string)($_POST['price_paid'] ?? '');
         $paidV = parse_price($paid);
         if ($paidV === false) { flash(price_error($paid)); redirect("/b/$id"); }
+        // Bouteille ajoutée sans la SAQ : nom, format et degré se corrigent ici
+        $manuelle = $b['saq_code'] === null;
+        $name = $manuelle ? clip($_POST['name'] ?? '', 200) : null;
+        if ($manuelle && $name === null) { flash('Il faut au moins un nom.'); redirect("/b/$id"); }
         q('UPDATE bottles SET price_paid = ?, threshold = ?, notes = ?, family = ? WHERE id = ?', [
             $paidV, max(-1, min(99, (int)($_POST['threshold'] ?? 0))),
             mb_substr(trim((string)($_POST['notes'] ?? '')), 0, (int)conf('notes_max')), clip($_POST['family'] ?? '', 80), $id,
         ]);
+        if ($manuelle) {
+            q('UPDATE bottles SET name = ?, format = ?, alcohol = ? WHERE id = ? AND saq_code IS NULL', [
+                $name, clip($_POST['format'] ?? '', 40), clip($_POST['alcohol'] ?? '', 20), $id,
+            ]);
+        }
         flash('Fiche enregistrée.');
         redirect("/b/$id");
     }
@@ -160,6 +169,11 @@ if (preg_match('~^/b/(\d+)(/(\w+))?$~', $path, $m)) {
     $h .= '</div>';
     if (!$ro) {
         $h .= '<form method="post" action="/b/' . $id . '/save">' . csrf_field() . '<h3>Mes infos</h3>'
+            . ($b['saq_code'] === null
+                ? '<label>Nom<input name="name" maxlength="200" required value="' . e($b['name']) . '"></label>'
+                  . '<div class="row"><label>Format<input name="format" maxlength="40" value="' . e($b['format']) . '"></label>'
+                  . '<label>Degré<input name="alcohol" maxlength="20" value="' . e($b['alcohol']) . '"></label></div>'
+                : '')
             . '<div class="row"><label>Prix payé<input name="price_paid" inputmode="decimal" value="' . e($b['price_paid']) . '"></label>'
             . '<label>Racheter quand il reste<input type="number" name="threshold" min="-1" max="99" value="' . (int)$b['threshold'] . '"></label></div>'
             . '<p class="muted small">Mets -1 pour ne jamais la mettre dans la liste d\'achat.</p>'
