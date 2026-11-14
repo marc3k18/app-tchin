@@ -57,22 +57,27 @@ function wp_encrypt(string $payload, string $uaPub, string $auth): string
 /** Envoie à un abonnement. Retourne le code HTTP. */
 function push_one(array $s, array $msg): int
 {
-    $u = parse_url($s['endpoint']);
-    $body = wp_encrypt(json_encode($msg, JSON_UNESCAPED_UNICODE), b64u_dec($s['p256dh']), b64u_dec($s['auth']));
-    $ch = curl_init($s['endpoint']);
-    curl_setopt_array($ch, [
-        CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15,
-        CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-        CURLOPT_HTTPHEADER => [
-            'Content-Type: application/octet-stream', 'Content-Encoding: aes128gcm', 'TTL: 172800', 'Urgency: high',
-            'Authorization: vapid t=' . wp_jwt($u['scheme'] . '://' . $u['host']) . ', k=' . vapid_public(),
-        ],
-    ]);
-    curl_exec($ch);
-    $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-    curl_close($ch);
-    if ($code === 404 || $code === 410) q('DELETE FROM push_subs WHERE id = ?', [$s['id']]);
-    return $code;
+    try {
+        $u = parse_url($s['endpoint']);
+        $body = wp_encrypt(json_encode($msg, JSON_UNESCAPED_UNICODE), b64u_dec($s['p256dh']), b64u_dec($s['auth']));
+        $ch = curl_init($s['endpoint']);
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15,
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+            CURLOPT_HTTPHEADER => [
+                'Content-Type: application/octet-stream', 'Content-Encoding: aes128gcm', 'TTL: 172800', 'Urgency: high',
+                'Authorization: vapid t=' . wp_jwt($u['scheme'] . '://' . $u['host']) . ', k=' . vapid_public(),
+            ],
+        ]);
+        curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        curl_close($ch);
+        if ($code === 404 || $code === 410) q('DELETE FROM push_subs WHERE id = ?', [$s['id']]);
+        return $code;
+    } catch (Throwable $ex) {
+        error_log('Tchin push : ' . $ex->getMessage());
+        return 0;
+    }
 }
 
 /** Envoie à tous les appareils abonnés. Retourne le nombre de réussites. */
