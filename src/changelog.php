@@ -1,12 +1,17 @@
 <?php
 declare(strict_types=1);
 
-const APP_VERSION = '1.19.0';
+const APP_VERSION = '1.19.1';
 
 /** Journal des changements, la version la plus récente en premier. */
 function changelog(): array
 {
     return [
+        ['1.19.1', '2026-11-14', [
+            'Scanner : si la connexion coupe ou que ta session est expirée, un message clair s\'affiche, avec le bouton Recharger quand il faut te reconnecter.',
+            'Recherche globale : les cocktails ont la même icône au trait que le reste de l\'app.',
+            'Clés d\'accès : une réponse mal formée est refusée proprement.',
+        ]],
         ['1.19.0', '2026-11-14', [
             'Session expirée ou réseau coupé : toucher +, −, une étoile, un niveau, un arôme ou le frigo affiche maintenant un message clair, avec un bouton Recharger quand il faut te reconnecter. Avant, rien ne se passait et rien n\'était enregistré.',
             'Mise à jour SAQ du mardi : une bouteille ou une notification en erreur ne bloque plus les autres. Elle apparaît dans « Pas de réponse de la SAQ ».',
