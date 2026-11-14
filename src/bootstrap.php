@@ -63,11 +63,13 @@ function q(string $sql, array $args = []): PDOStatement
 
 function setting(string $k, ?string $set = null): string
 {
+    static $cache = [];   // une seule lecture par réglage et par requête HTTP
     if ($set !== null) {
         q('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [$k, $set]);
+        $cache[$k] = $set;
         return $set;
     }
-    return (string)(q('SELECT v FROM settings WHERE k = ?', [$k])->fetchColumn() ?: '');
+    return $cache[$k] ??= (string)(q('SELECT v FROM settings WHERE k = ?', [$k])->fetchColumn() ?: '');
 }
 
 /** Texte d'un champ : espaces enlevés, coupé à la longueur de la colonne, null si vide. */
