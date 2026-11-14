@@ -120,6 +120,20 @@ if (preg_match('~^/b/(\d+)(/(\w+))?$~', $path, $m)) {
             . '<div class="fx-lvl">' . level_gauge($lvl) . ($ro ? '<span class="muted">' . ($lvl ? ['75' => '¾', '50' => '½', '25' => '¼'][(string)$lvl] : 'Pleine') . '</span>' : level_picker($id, $lvl)) . '</div></section>';
     }
 
+    // Arômes de dégustation (l'invité voit seulement ceux qui sont choisis)
+    $aro = array_values(array_filter(array_map('trim', explode(',', (string)$b['aromas']))));
+    if (!$ro) {
+        $h .= '<section class="fx-card"><p class="fx-k"><span>Arômes de dégustation</span></p><div class="aromas" data-id="' . $id . '" role="group" aria-label="Arômes de dégustation">';
+        foreach (AROMAS as $a) {
+            $on = in_array($a, $aro, true);
+            $h .= '<button type="button" data-a="' . e($a) . '" class="' . ($on ? 'on' : '') . '" aria-pressed="' . ($on ? 'true' : 'false') . '">' . e($a) . '</button>';
+        }
+        $h .= '</div></section>';
+    } elseif ($aro) {
+        $h .= '<section class="fx-card"><p class="fx-k"><span>Arômes de dégustation</span></p><div class="aromas">'
+            . implode('', array_map(fn($a) => '<span class="on">' . e($a) . '</span>', $aro)) . '</div></section>';
+    }
+
     // Valeur
     if (!$ro && ($b['saq_price'] !== null || $b['price_paid'] !== null)) {
         $deal = $b['price_paid'] !== null && $b['saq_price'] !== null ? (float)$b['saq_price'] - (float)$b['price_paid'] : 0;
