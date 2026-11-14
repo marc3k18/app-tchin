@@ -8,6 +8,7 @@ declare(strict_types=1);
 /* ---------- Scanner ---------- */
 if ($path === '/scan/lookup' && $post) {
     if (!quota_ok($uid, 'scan', (int)conf('quota_scan'))) json_out(['error' => 'Doucement, réessaie dans quelques minutes.'], 429);
+    session_write_close();   // la recherche à la SAQ peut être lente : on ne bloque pas les autres pages
     $code = (string)(json_in()['code'] ?? '');
     if (cup_norm($code) === '') json_out(['error' => 'Code-barres invalide.'], 400);
     if ($b = cup_find_local($code)) {
