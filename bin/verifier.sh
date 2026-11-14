@@ -25,7 +25,7 @@ n=0
 while IFS= read -r -d '' f; do
     out=$(php -l "$f" 2>&1) || ko "$f : $out"
     n=$((n + 1))
-done < <(find "$APP/public" "$APP/src" "$APP/bin" -name '*.php' -print0)
+done < <(find "$APP/public" "$APP/src" "$APP/bin" "$APP/tests" -name '*.php' -print0)
 [ "$n" -gt 0 ] || ko "aucun fichier PHP trouvé"
 ok "php -l sur $n fichiers"
 if command -v node >/dev/null; then
@@ -36,6 +36,8 @@ if command -v node >/dev/null; then
 else
     echo "  (node absent : syntaxe JavaScript non vérifiée)"
 fi
+php "$APP/tests/run.php" > "$TMP/t" 2>&1 || ko "tests des fonctions : $(cat "$TMP/t")"
+ok "tests des fonctions : $(tail -1 "$TMP/t")"
 
 echo "2. Aucune copie de sauvegarde dans l'app"
 bak=$(find "$APP/public" "$APP/src" "$APP/bin" -name '*.bak*' -print -quit)

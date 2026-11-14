@@ -56,7 +56,7 @@ Les routes sont des fichiers inclus dans la portée de `index.php` : elles parta
 1. Éditer dans `/var/www/tchin` (en root). Les fichiers restent `root:www-data` en 640, les dossiers en 750. Vérifier avec `ls -la`.
 2. Si `public/app.js` ou `public/app.css` change : augmenter le numéro `?v=` dans `src/views.php` (fonction `page()`) ET dans la liste `STATIC` de `public/sw.js`, et changer `CACHE` dans `public/sw.js`. Sinon le téléphone garde l'ancienne version (cache d'un an et service worker).
 3. Ajouter l'entrée au journal : nouvelle version en tête du tableau de `src/changelog.php`, et `APP_VERSION`. Le `CACHE` de `public/sw.js` doit contenir `tchin-v` suivi de cette version.
-4. Lancer `bin/verifier.sh` : il doit finir par « Tout est beau. ». Il vérifie la syntaxe PHP et JavaScript, l'absence de copies `.bak`, la concordance des numéros de version, et fait un test de fumée sur Apache local.
+4. Lancer `bin/verifier.sh` : il doit finir par « Tout est beau. ». Il vérifie la syntaxe PHP et JavaScript, lance les tests des fonctions de calcul (`tests/run.php`), vérifie l'absence de copies `.bak` et la concordance des numéros de version, et fait un test de fumée sur Apache local.
 5. Un commit git par changement.
 6. Textes de l'interface : français québécois, tutoiement, jamais de tiret long ni de tiret moyen.
 7. Toute migration de la base se fait en root, selon `db/migrations/README.md` (le compte de l'app ne peut pas faire de DDL).
