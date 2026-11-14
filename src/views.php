@@ -77,7 +77,7 @@ function page(string $title, string $body, string $active = ''): never
         . '<title>' . e($title) . ' · Tchin</title>'
         . '<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0f141b">'
         . '<link rel="icon" href="/favicon.png?v=2" type="image/png">' . ($u || $guest ? '<meta name="csrf" content="' . csrf() . '">' : '') . '<link rel="apple-touch-icon" href="/icon-192.png?v=2">'
-        . '<link rel="stylesheet" href="/app.css?v=42"><script src="/app.js?v=29" defer></script></head><body>'
+        . '<link rel="stylesheet" href="/app.css?v=43"><script src="/app.js?v=30" defer></script></head><body>'
         . '<header class="top' . ($guest ? ' guest' : '') . '">' . ($u || $guest ? '<a class="brand" href="/">' . logo_svg(50) . '<span>Tchin</span></a>' : '<span></span>')
         . ($guest ? '<div class="tools"><span class="guestpill">Invité</span></div>' : '')
         . ($u ? '<div class="tools"><button type="button" class="gs-btn" id="gs-btn" aria-label="Rechercher" aria-expanded="false">🔍</button><a class="addbtn' . ($active === '/ajouter' ? ' on' : '') . '" href="/ajouter">+ Ajouter</a>'

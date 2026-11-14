@@ -32,6 +32,7 @@ input[type=file]::file-selector-button{font:inherit;font-size:.88rem;font-weight
 .inline{display:inline}.spaced{margin-top:16px}
 .alert{background:#1d3324;border:1px solid var(--ok);padding:10px 12px;border-radius:10px;margin-bottom:12px}
 .alert.warn{background:#3b1d24;border-color:var(--danger)}
+.oups{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:1000;margin:0 auto;max-width:520px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 6px 24px rgba(0,0,0,.45)}
 .bar-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .seg{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}.seg a{padding:6px 12px;color:var(--muted);text-decoration:none;font-size:.9rem}.seg a.on{background:var(--line);color:var(--text)}
 .search{margin-bottom:6px}

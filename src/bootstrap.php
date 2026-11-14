@@ -190,6 +190,14 @@ function check_csrf(): void
     $t = $_POST['_csrf'] ?? $_SERVER['HTTP_X_CSRF'] ?? '';
     $s = $_SESSION['csrf'] ?? '';
     if (!is_string($t) || $t === '' || $s === '' || !hash_equals($s, $t)) {
+        // Appel fait par le JavaScript : réponse JSON lisible, pour que l'écran puisse proposer de recharger
+        $js = isset($_SERVER['HTTP_X_CSRF']) || str_contains((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'json');
+        if ($js) {
+            http_response_code(401);
+            header('Content-Type: application/json');
+            echo json_encode(['error' => 'Ta session est expirée. Recharge la page pour te reconnecter.', 'recharger' => true], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
         http_response_code(400);
         exit('Jeton de sécurité invalide. Recharge la page.');
     }

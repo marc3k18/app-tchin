@@ -16,11 +16,46 @@ window.tchinConfirm = (msg, ok = 'Oui') => new Promise((resolve) => {
 /** Change la quantité d'une bouteille et retourne la nouvelle quantité. */
 window.tchinGauge = (l) => { const g = document.querySelector('.btl i'); if (g) g.style.height = (l || 100) + '%'; };
 
+/** Erreur lisible à partir d'une réponse refusée (message du serveur, et s'il faut recharger la page). */
+window.tchinErreur = async (r) => {
+  const j = await r.json().catch(() => ({}));
+  const e = new Error(j.error || 'Ça n\'a pas marché. Réessaie.');
+  e.recharger = !!j.recharger;
+  return e;
+};
+
+/** POST JSON avec le jeton de sécurité. Retourne la réponse JSON, ou lance une erreur lisible. */
+window.tchinPost = async (url, data) => {
+  const csrf = document.querySelector('meta[name="csrf"]')?.content || '';
+  const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': csrf }, body: JSON.stringify(data || {}) });
+  if (!r.ok) throw await tchinErreur(r);
+  return r.json();
+};
+
 window.tchinQty = async (id, d) => {
   const csrf = document.querySelector('meta[name="csrf"]')?.content || '';
-  const r = await fetch('/qty', { method: 'POST', body: new URLSearchParams({ id, d, _csrf: csrf }), credentials: 'same-origin' });
-  if (!r.ok) throw new Error();
+  const r = await fetch('/qty', { method: 'POST', headers: { 'X-CSRF': csrf }, body: new URLSearchParams({ id, d, _csrf: csrf }), credentials: 'same-origin' });
+  if (!r.ok) throw await tchinErreur(r);
   return (await r.json()).qty;
+};
+
+/** Petit bandeau en bas de l'écran quand une action n'a pas marché. */
+window.tchinOups = (e) => {
+  const tech = !e || !e.message || e instanceof TypeError || e instanceof SyntaxError;
+  document.querySelector('.oups')?.remove();
+  const d = document.createElement('div');
+  d.className = 'alert warn oups';
+  d.setAttribute('role', 'status');
+  const t = document.createElement('span');
+  t.textContent = tech ? 'Ça n\'a pas marché. Vérifie ta connexion et réessaie.' : e.message;
+  d.appendChild(t);
+  if (e && e.recharger) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn small'; b.textContent = 'Recharger';
+    b.addEventListener('click', () => location.reload());
+    d.appendChild(b);
+  } else setTimeout(() => d.remove(), 6000);
+  document.body.appendChild(d);
 };
 
 (() => {
@@ -42,7 +77,7 @@ window.tchinQty = async (id, d) => {
       out.textContent = await tchinQty(box.dataset.id, btn.dataset.d);
       if (!plus) document.querySelectorAll('.level button').forEach((b) => { const on = b.dataset.l === ''; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
       if (!plus) { const o = document.querySelector('.opened'); if (o) o.textContent = ''; tchinGauge(null); }
-    } catch (_) {} finally { btn.disabled = false; }
+    } catch (e) { tchinOups(e); } finally { btn.disabled = false; }
   });
 
   // Recherche dans l'inventaire
@@ -277,16 +312,13 @@ document.addEventListener('click', async (ev) => {
   if (!btn) return;
   ev.preventDefault();
   const box = btn.closest('.thumbs');
-  const csrf = document.querySelector('meta[name="csrf"]')?.content || '';
   const body = { type: box.dataset.type, id: Number(box.dataset.id || 0), v: Number(btn.dataset.v), json: box.dataset.json || '' };
   btn.disabled = true;
   try {
-    const r = await fetch('/vote', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': csrf }, body: JSON.stringify(body) });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error);
+    const j = await tchinPost('/vote', body);
     box.dataset.id = j.id; delete box.dataset.json;
     box.querySelectorAll('button').forEach((b) => { const on = Number(b.dataset.v) === j.liked; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-  } catch (_) {} finally { btn.disabled = false; }
+  } catch (e) { tchinOups(e); } finally { btn.disabled = false; }
 });
 
 // Fermer le menu de l'usager en touchant ailleurs
@@ -337,16 +369,18 @@ document.addEventListener('click', (ev) => {
     add('<div class="msg lexie typing"><img class="av" src="' + avatar + '" alt=""><div><div class="bubble">•••</div></div></div>');
     const typing = chat.lastElementChild;
     try {
-      const r = await fetch('/lexie', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': csrf() }, body: JSON.stringify({ msg: text, stock: !!document.getElementById('only-stock')?.checked }) });
+      let r;
+      try { r = await fetch('/lexie', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': csrf() }, body: JSON.stringify({ msg: text, stock: !!document.getElementById('only-stock')?.checked }) }); }
+      catch (_) { throw new Error('Pas de réponse. Vérifie ta connexion et réessaie.'); }
       const j = await r.json().catch(() => ({}));
       typing.remove();
-      if (!r.ok) throw new Error(j.error || 'Oups, réessaie.');
+      if (!r.ok) { const e = new Error(j.error || 'Oups, réessaie.'); e.recharger = r.status === 401; throw e; }
       chat.insertAdjacentHTML('beforeend', j.html);
       document.dispatchEvent(new CustomEvent('lexie-reply'));
       typing.scrollIntoView && chat.querySelectorAll('.msg.lexie')[chat.querySelectorAll('.msg.lexie').length - 1].scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) {
       typing.remove();
-      add('<div class="alert warn">' + esc(e.message) + '</div>');
+      add('<div class="alert warn">' + esc(e.message) + (e.recharger ? ' <a href="' + esc(location.pathname) + '">Recharger</a>' : '') + '</div>');
     } finally { busy = false; }
   };
   form.addEventListener('submit', (ev) => { ev.preventDefault(); send(input.value); });
@@ -373,6 +407,7 @@ document.addEventListener('click', async (ev) => {
   dlg.showModal();
   try {
     const r = await fetch('/prix/' + btn.dataset.id, { credentials: 'same-origin' });
+    if (r.redirected && /\/login$/.test(new URL(r.url).pathname)) { const e = new Error('Ta session est expirée. Recharge la page pour te reconnecter.'); e.recharger = true; throw e; }
     const j = await r.json();
     if (!r.ok) throw new Error(j.error);
     const pts = j.points.filter((p) => p.p != null);
@@ -406,7 +441,10 @@ document.addEventListener('click', async (ev) => {
       h += '<table>' + rows.map((r) => '<tr><td>' + fd(r.d) + '</td><td>' + r.t + '</td><td>' + $(r.p) + '</td></tr>').join('') + '</table>';
     }
     dlg.innerHTML = h;
-  } catch (e) { dlg.innerHTML = '<button class="x">✕</button><p>Impossible de charger l\'historique.</p>'; }
+  } catch (e) {
+    if (e.recharger) { dlg.close(); tchinOups(e); return; }
+    dlg.innerHTML = '<button class="x">✕</button><p>Impossible de charger l\'historique.</p>';
+  }
 });
 // ---------- Notifications ----------
 (() => {
@@ -451,7 +489,6 @@ document.addEventListener('click', async (ev) => {
   const btn = ev.target.closest('.level button');
   if (!btn) return;
   const box = btn.closest('.level');
-  const csrf = document.querySelector('meta[name="csrf"]')?.content || '';
   if (btn.dataset.l === 'vide') {
     const q = document.querySelector('.fx-dock .qty, .fiche-acts .qty');
     const out = q?.querySelector('b');
@@ -465,16 +502,15 @@ document.addEventListener('click', async (ev) => {
       if (left <= 0) box.remove();
       else { box.querySelectorAll('button').forEach((b) => { const on = b.dataset.l === ''; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); tchinGauge(null); }
       if (left <= 0) document.querySelector('.fx-lvl')?.closest('.fx-card')?.remove();
-    } catch (_) {}
+    } catch (e) { tchinOups(e); }
     return;
   }
   const l = btn.dataset.l ? Number(btn.dataset.l) : null;
   try {
-    const r = await fetch('/niveau', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': csrf }, body: JSON.stringify({ id: Number(box.dataset.id), level: l }) });
-    if (!r.ok) throw new Error();
+    await tchinPost('/niveau', { id: Number(box.dataset.id), level: l });
     box.querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b === btn); b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
     tchinGauge(l);
-  } catch (_) {}
+  } catch (e) { tchinOups(e); }
 });
 // ---------- Photo en gros plan (zoom géré ici, la page ne zoome jamais) ----------
 (() => {
@@ -610,9 +646,10 @@ document.addEventListener('click', async (ev) => {
       const n = ++seq;
       try {
         const r = await fetch('/recherche?q=' + encodeURIComponent(t), { credentials: 'same-origin' });
+        if (r.redirected && /\/login$/.test(new URL(r.url).pathname)) { const e = new Error('Ta session est expirée. Recharge la page pour te reconnecter.'); e.recharger = true; throw e; }
         const j = await r.json();
         if (n === seq) show(j);
-      } catch (_) {}
+      } catch (e) { if (n === seq) tchinOups(e); }
     }, 150);
   });
   inp.addEventListener('keydown', (e) => { if (e.key === 'Escape') { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); } });
@@ -623,13 +660,10 @@ document.addEventListener('click', async (ev) => {
   const btn = ev.target.closest('.rate-stars button');
   if (!btn) return;
   const box = btn.closest('.rate-stars');
-  const csrf = document.querySelector('meta[name="csrf"]')?.content || '';
   try {
-    const r = await fetch('/note', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': csrf }, body: JSON.stringify({ id: Number(box.dataset.id), r: Number(btn.dataset.r) }) });
-    if (!r.ok) throw new Error();
-    const n = (await r.json()).rating || 0;
+    const n = (await tchinPost('/note', { id: Number(box.dataset.id), r: Number(btn.dataset.r) })).rating || 0;
     box.querySelectorAll('button').forEach((b) => { const v = Number(b.dataset.r); b.classList.toggle('on', v <= n); b.setAttribute('aria-pressed', v === n ? 'true' : 'false'); });
-  } catch (_) {}
+  } catch (e) { tchinOups(e); }
 });
 
 // ---------- Arômes de dégustation ----------
@@ -637,13 +671,10 @@ document.addEventListener('click', async (ev) => {
   const btn = ev.target.closest('.aromas button');
   if (!btn) return;
   const box = btn.closest('.aromas');
-  const csrf = document.querySelector('meta[name="csrf"]')?.content || '';
   try {
-    const r = await fetch('/aromes', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': csrf }, body: JSON.stringify({ id: Number(box.dataset.id), a: btn.dataset.a }) });
-    if (!r.ok) throw new Error();
-    const list = (await r.json()).aromas;
+    const list = (await tchinPost('/aromes', { id: Number(box.dataset.id), a: btn.dataset.a })).aromas;
     box.querySelectorAll('button').forEach((b) => { const on = list.includes(b.dataset.a); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-  } catch (_) {}
+  } catch (e) { tchinOups(e); }
 });
 document.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('.fx-card.pricebtn')) { ev.preventDefault(); ev.target.click(); } });
 
@@ -659,21 +690,16 @@ document.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key
 (() => {
   const box = document.querySelector('.kitchen');
   if (!box) return;
-  const csrf = () => document.querySelector('meta[name="csrf"]')?.content || '';
   const count = box.querySelector('.k-top .small');
   document.getElementById('fridge-btn')?.addEventListener('click', () => box.showModal());
   box.querySelector('.k-close')?.addEventListener('click', () => box.close());
   box.addEventListener('click', (e) => { if (e.target === box) box.close(); });
   const refresh = () => { if (count) count.textContent = box.querySelectorAll('.k-it.on').length; };
-  const toggle = async (item) => {
-    const r = await fetch('/cuisine', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': csrf() }, body: JSON.stringify({ item }) });
-    if (!r.ok) throw new Error();
-    return (await r.json()).has;
-  };
+  const toggle = async (item) => (await tchinPost('/cuisine', { item })).has;
   box.addEventListener('click', async (ev) => {
     const b = ev.target.closest('.k-it');
     if (!b) return;
-    try { const has = await toggle(b.dataset.item); b.classList.toggle('on', has); b.setAttribute('aria-pressed', has ? 'true' : 'false'); refresh(); } catch (_) {}
+    try { const has = await toggle(b.dataset.item); b.classList.toggle('on', has); b.setAttribute('aria-pressed', has ? 'true' : 'false'); refresh(); } catch (e) { tchinOups(e); }
   });
   document.getElementById('k-add')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -689,7 +715,7 @@ document.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key
         document.getElementById('k-other').appendChild(b);
         inp.value = ''; refresh();
       }
-    } catch (_) {}
+    } catch (e) { tchinOups(e); }
   });
 })();
 
