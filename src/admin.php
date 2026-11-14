@@ -195,6 +195,7 @@ foreach (array_keys(conf_defs()) as $g) $h .= conf_form($g);
 $h .= '<section class="card"><h2>Système</h2><p class="muted small">Tchin v' . APP_VERSION . ' · PHP ' . PHP_VERSION . ' · MariaDB ' . e(db()->query('SELECT VERSION()')->fetchColumn()) . '</p>'
     . '<p><a class="btn small ghost" href="/export">⬇️ Exporter les données (JSON)</a></p>'
     . '<form method="post" action="/admin/import" enctype="multipart/form-data" data-confirm="Importer ce fichier? Les bouteilles existantes seront mises à jour.">' . csrf_field()
-    . '<label>Importer une sauvegarde JSON<input type="file" name="fichier" accept="application/json,.json" required></label><button class="btn small ghost">Importer</button></form></section>';
+    . '<label>Importer des bouteilles et des cocktails (fichier JSON de Tchin)<input type="file" name="fichier" accept="application/json,.json" required></label><button class="btn small ghost">Importer</button></form>'
+    . '<p class="muted small">L\'import reprend les bouteilles, les cocktails et l\'historique des prix. Il ne reprend pas les mouvements, les statistiques, les réglages ni les photos. La vraie sauvegarde est celle du serveur.</p></section>';
 
 page('Administration', $h, '/admin');
