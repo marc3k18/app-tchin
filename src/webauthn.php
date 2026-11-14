@@ -33,6 +33,8 @@ function cbor_decode(string $d, int &$o = 0, int $depth = 0): mixed
         return match ($ai) { 20 => false, 21 => true, 22, 23 => null, default => throw new RuntimeException('CBOR simple non géré') };
     }
     $len = cbor_len($d, $o, $ai);
+    // Types 2 à 5 : chaque octet ou élément déclaré exige au moins un octet restant
+    if ($mt >= 2 && $mt <= 5 && $len > strlen($d) - $o) throw new RuntimeException('CBOR tronqué');
     switch ($mt) {
         case 0: return $len;
         case 1: return -1 - $len;
@@ -61,6 +63,7 @@ function cbor_len(string $d, int &$o, int $ai): int
     if ($o + $n > strlen($d)) throw new RuntimeException('CBOR tronqué');
     $v = 0;
     for ($i = 0; $i < $n; $i++) $v = ($v << 8) | ord($d[$o + $i]);
+    if ($v < 0) throw new RuntimeException('CBOR longueur');
     $o += $n;
     return $v;
 }
