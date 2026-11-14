@@ -74,6 +74,7 @@ function lexie_reply(array $history, string $msg, bool $onlyStock = false, bool 
     $usager = $guest ? '' : user_display();
     $owner = (string)(q('SELECT COALESCE(NULLIF(display_name, ""), username) FROM users WHERE is_admin = 1 ORDER BY id LIMIT 1')->fetchColumn() ?: $usager);
     if ($guest) $usager = $owner;
+    if ($usager === '') $usager = $owner;   // cron : aucune session, on prend le propriétaire
     $system = conf_fill((string)conf('lexie_instructions'), ['NOM' => $nom, 'USAGER' => $usager, 'MOMENT' => $moment, 'QUAND' => $quand, 'VEDETTE' => $vedette, 'DONNEES' => $ctx]);
     if (!$guest) {
         $g = user()['gender'] ?? 'h';
