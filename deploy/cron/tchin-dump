@@ -1,1 +1,0 @@
-45 2 * * * root umask 077; mariadb-dump --single-transaction tchin | gzip > /var/backups/tchin/tchin-$(date +\%u).sql.gz

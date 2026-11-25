@@ -10,16 +10,16 @@ Elle est volontairement simple : PHP sans framework, aucune dépendance, aucune 
 
 | Élément | Valeur |
 |---|---|
-| Serveur | LXC 110 « tchin » sur Proxmox vm02, Debian 13, non privilégié, VLAN DMZ (172.16.21.11) |
-| Accès | `pct exec 110 -- bash` depuis vm02 |
+| Serveur | kaifi-home-app : LXC 116 sur Proxmox vm02, Debian 13, non privilégié, DMZ VLAN 20 (172.16.20.12). Serveur partagé avec d'autres applications : voir /opt/kaifi/README.md et /opt/kaifi/projets/tchin.md |
+| Accès | `pct enter 116` depuis vm02, ou le MCP « kaifi-home-app » (MetaMCP) |
 | Web | Apache 2.4 (mpm_event, proxy_fcgi), écoute seulement sur 127.0.0.1:8080 |
-| PHP | 8.4 FPM, OPcache actif, pool durci (open_basedir, disable_functions) |
+| PHP | 8.6 FPM, OPcache actif, pool propre à Tchin (usager tchin, socket /run/php/tchin.sock, open_basedir, disable_functions) |
 | Base | MariaDB 11.8, base `tchin`, compte `tchin`@`localhost` limité à SELECT, INSERT, UPDATE, DELETE (aucun DDL) |
 | Exposition | Tunnel Cloudflare seulement (cloudflared), https://tchin.kaifi.ca |
-| Code | `/var/www/tchin` (dépôt git, propriétaire root, groupe www-data, lecture seule pour PHP) |
+| Code | `/var/www/tchin` (dépôt git, propriétaire root, groupe tchin, lecture seule pour PHP) |
 | Écriture PHP | Seulement `/var/www/tchin/storage/` (photos SAQ, image de Lexie) |
-| Secrets | `/etc/tchin/tchin.env` (640 root:www-data). Modèle sans valeurs : `deploy/tchin.env.exemple` |
-| Sauvegardes | Dump quotidien à 2 h 45 dans `/var/backups/tchin/tchin-N.sql.gz` (N = jour de la semaine, 7 jours), plus vzdump Proxmox |
+| Secrets | `/etc/tchin/tchin.env` (640 root:tchin). Modèle sans valeurs : `deploy/tchin.env.exemple` |
+| Sauvegardes | Dump quotidien à 2 h 40 par `/opt/kaifi/bin/sauvegarde-bd` dans `/var/backups/apps/tchin/tchin-N.sql.gz` (N = jour de la semaine, 7 jours), plus vzdump Proxmox du LXC 116 |
 | Dépendances | Aucune librairie externe. WebAuthn, CBOR et Web Push sont codés à la main. C'est voulu. |
 
 ## Carte du code
@@ -53,7 +53,7 @@ Les routes sont des fichiers inclus dans la portée de `index.php` : elles parta
 
 ## Publier un changement
 
-1. Éditer dans `/var/www/tchin` (en root). Les fichiers restent `root:www-data` en 640, les dossiers en 750. Vérifier avec `ls -la`.
+1. Éditer dans `/var/www/tchin` (en root). Les fichiers restent `root:tchin` en 640, les dossiers en 750. Vérifier avec `ls -la`.
 2. Si `public/app.js` ou `public/app.css` change : augmenter le numéro `?v=` dans `src/views.php` (fonction `page()`) ET dans la liste `STATIC` de `public/sw.js`, et changer `CACHE` dans `public/sw.js`. Sinon le téléphone garde l'ancienne version (cache d'un an et service worker).
 3. Ajouter l'entrée au journal : nouvelle version en tête du tableau de `src/changelog.php`, et `APP_VERSION`. Le `CACHE` de `public/sw.js` doit contenir `tchin-v` suivi de cette version.
 4. Lancer `bin/verifier.sh` : il doit finir par « Tout est beau. ». Il vérifie la syntaxe PHP et JavaScript, lance les tests des fonctions de calcul (`tests/run.php`), vérifie l'absence de copies `.bak` et la concordance des numéros de version, et fait un test de fumée sur Apache local.
@@ -65,19 +65,19 @@ Les routes sont des fichiers inclus dans la portée de `index.php` : elles parta
 
 | Fichier | Quand | Ce qu'il fait |
 |---|---|---|
-| `/etc/cron.d/tchin-saq` (copie : `deploy/cron/tchin-saq`) | Aux 15 minutes, en www-data | `bin/refresh-saq.php` : ne travaille qu'au jour et à l'heure choisis dans l'administration (groupe SAQ), une fois par jour. Journal : `/var/log/tchin-saq.log`. Essai sans rien écrire : `runuser -u www-data -- php bin/refresh-saq.php --dry` |
-| `/etc/cron.d/tchin-dump` (copie : `deploy/cron/tchin-dump`) | Chaque jour à 2 h 45, en root | Dump de la base dans `/var/backups/tchin/tchin-N.sql.gz` (N = jour de la semaine) |
+| `/etc/cron.d/tchin-saq` (copie : `deploy/cron/tchin-saq`) | Aux 15 minutes, en tchin | `bin/refresh-saq.php` : ne travaille qu'au jour et à l'heure choisis dans l'administration (groupe SAQ), une fois par jour. Journal : `/var/log/tchin-saq.log`. Essai sans rien écrire : `runuser -u tchin -- php bin/refresh-saq.php --dry` |
+| `/etc/cron.d/kaifi-sauvegarde-bd` (commun au serveur) | Chaque jour à 2 h 40, en root | Dump de la base dans `/var/backups/apps/tchin/tchin-N.sql.gz` (N = jour de la semaine) |
 | `/etc/cron.d/tchin-sessions` (copie : `deploy/cron/tchin-sessions`) | Chaque jour à 4 h 23, en root | `/usr/local/sbin/tchin-sessions-menage` (copie : `deploy/cron/tchin-sessions-menage`) : supprime les sessions anonymes de plus de 24 heures |
 
-Debian efface aussi les sessions inactives depuis 30 jours (`session.gc_maxlifetime` dans `99-tchin.ini`). C'est pourquoi le réglage « Durée d'une connexion » est limité à 30 jours.
+Debian efface aussi les sessions inactives depuis 30 jours (`session.gc_maxlifetime` dans le pool `/etc/php/8.6/fpm/pool.d/tchin.conf`; sessions dans `/var/lib/php/sessions-tchin`). C'est pourquoi le réglage « Durée d'une connexion » est limité à 30 jours.
 
 ## Sauvegarde et restauration
 
-- **Dump quotidien** (base seulement) : dans le LXC 110, en root :
-  `gunzip -c /var/backups/tchin/tchin-N.sql.gz | mariadb tchin`
+- **Dump quotidien** (base seulement) : dans le LXC 116, en root :
+  `gunzip -c /var/backups/apps/tchin/tchin-N.sql.gz | mariadb tchin`
   Prendre d'abord un dump de l'état actuel : `umask 077; mariadb-dump --single-transaction tchin > /root/tchin-AAAAMMJJ.sql`.
-- **vzdump Proxmox** (tout le LXC : code, base, photos, configuration) : restaurer le conteneur 110 depuis la sauvegarde Proxmox.
-- **Instantané** avant une grosse intervention : `pct snapshot 110 nom` sur vm02, retour avec `pct rollback 110 nom`.
+- **vzdump Proxmox** (tout le LXC : code, base, photos, configuration) : restaurer le conteneur 116 depuis la sauvegarde Proxmox (attention : il contient aussi les autres applications du serveur).
+- **Instantané** avant une grosse intervention : `pct snapshot 116 nom` sur vm02, retour avec `pct rollback 116 nom` (touche tout le serveur).
 - **Export JSON** (page Administration) : pratique pour garder une copie lisible, mais ce n'est pas une sauvegarde complète. L'import reprend les bouteilles, les cocktails et l'historique des prix. Il ne reprend pas les mouvements, les statistiques, la courbe de valeur, les réglages ni les photos.
 
 ## Configuration du serveur (copies dans `deploy/`)
@@ -85,10 +85,9 @@ Debian efface aussi les sessions inactives depuis 30 jours (`session.gc_maxlifet
 | Copie | Fichier réel |
 |---|---|
 | `deploy/apache/tchin.conf` | `/etc/apache2/sites-enabled/tchin.conf` |
-| `deploy/php/www.conf` | `/etc/php/8.4/fpm/pool.d/www.conf` (pool durci : open_basedir, disable_functions) |
-| `deploy/php/99-tchin.ini` | `/etc/php/8.4/fpm/conf.d/99-tchin.ini` et `/etc/php/8.4/cli/conf.d/99-tchin.ini` (identiques) |
+| `deploy/php/tchin.conf` | `/etc/php/8.6/fpm/pool.d/tchin.conf` (pool durci : usager tchin, open_basedir, disable_functions, durée des sessions, limites de téléversement) |
 | `deploy/cron/*` | `/etc/cron.d/*` et `/usr/local/sbin/tchin-sessions-menage` |
-| `deploy/apt/52tchin-unattended` | `/etc/apt/apt.conf.d/52tchin-unattended` (mises à jour automatiques, redémarrage à 4 h au besoin) |
+| (serveur) | Mises à jour automatiques : `/etc/apt/apt.conf.d/52kaifi-unattended`, commun au serveur |
 | `deploy/tchin.env.exemple` | `/etc/tchin/tchin.env` : les noms des clés seulement. Ne jamais copier le vrai fichier dans le dépôt. |
 
 Ce sont des copies de référence : modifier le fichier réel sur le serveur, puis recopier ici.
