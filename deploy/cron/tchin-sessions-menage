@@ -3,7 +3,7 @@
 # Supprime les fichiers de session de plus de 24 heures qui ne contiennent ni uid| (usager connecté)
 # ni guest| (lien invité). Installé dans /usr/local/sbin/, lancé par /etc/cron.d/tchin-sessions.
 set -u
-DIR=/var/lib/php/sessions
+DIR=/var/lib/php/sessions-tchin
 n=0; garde=0
 while IFS= read -r -d '' f; do
     if grep -qF -e 'uid|' -e 'guest|' "$f" 2>/dev/null; then

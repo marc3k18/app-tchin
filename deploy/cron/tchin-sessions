@@ -1,2 +1,2 @@
-# Ménage des sessions anonymes de Tchin (point 2 de la revue du 2026-11-11)
+# Ménage des sessions anonymes de Tchin
 23 4 * * * root /usr/local/sbin/tchin-sessions-menage >> /var/log/tchin-sessions.log 2>&1
