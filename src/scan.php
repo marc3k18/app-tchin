@@ -47,7 +47,12 @@ function cup_find_saq(string $code): ?array
     foreach ([str_pad($n, 14, '0', STR_PAD_LEFT), $n] as $try) {
         foreach (array_slice(saq_search($try, 3), 0, 3) as $hit) {
             $p = saq_fetch($hit['code']);
-            if ($p && cup_norm((string)$p['cup']) === $n) return $p;
+            if ($p) {
+                // Une fiche SAQ peut avoir plusieurs codes-barres (anciens et nouveaux) : on garde celui scanné.
+                foreach ($p['cups'] ?: [(string)$p['cup']] as $c) {
+                    if (cup_norm((string)$c) === $n) { $p['cup'] = $n; return $p; }
+                }
+            }
             $first ??= $p;
         }
         if (!empty($first)) break;
