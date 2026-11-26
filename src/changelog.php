@@ -1,12 +1,16 @@
 <?php
 declare(strict_types=1);
 
-const APP_VERSION = '1.19.1';
+const APP_VERSION = '1.19.2';
 
 /** Journal des changements, la version la plus récente en premier. */
 function changelog(): array
 {
     return [
+        ['1.19.2', '2026-11-25', [
+            'Ajout par la SAQ : le format, le degré d\'alcool, le pays, la région, le producteur, la couleur, la catégorie et la pastille de goût sont de nouveau remplis. La SAQ ne les met plus dans sa page produit, Tchin les lit maintenant directement dans son catalogue.',
+            'Scanner : une bouteille est reconnue même quand la SAQ a changé son code-barres (les anciens codes sont vérifiés aussi).',
+        ]],
         ['1.19.1', '2026-11-14', [
             'Scanner : si la connexion coupe ou que ta session est expirée, un message clair s\'affiche, avec le bouton Recharger quand il faut te reconnecter.',
             'Recherche globale : les cocktails ont la même icône au trait que le reste de l\'app.',
