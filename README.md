@@ -103,3 +103,10 @@ Ce sont des copies de référence : modifier le fichier réel sur le serveur, pu
 - Apache n'écoute que sur 127.0.0.1 : tout passe par le tunnel Cloudflare.
 - Toutes les requêtes SQL passent par `q()` (requêtes préparées) et toutes les sorties HTML par `e()`. CSP stricte, sans script en ligne.
 - Les icônes de l'interface sont des SVG au trait faits maison (`icon()` dans `src/views.php`). Les émojis restent dans le contenu : textes de Lexie, boutons de suggestion, notifications.
+
+## Licence
+
+Logiciel privé de Marc (marc3k18). Tous droits réservés : voir `LICENSE`.
+
+Aucun composant de tiers dans le dépôt : tout le code est écrit pour Tchin. L'application appelle des services externes,
+chacun selon ses propres conditions : l'API Gemini de Google (Lexie), les fiches publiques de la SAQ et Cloudflare (tunnel, Turnstile).
