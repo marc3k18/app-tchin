@@ -44,7 +44,8 @@ Elle est volontairement simple : PHP sans framework, aucune dépendance, aucune 
 | `src/saq.php`, `src/scan.php` | Lecture des fiches SAQ, recherche, code-barres |
 | `src/push.php`, `src/webauthn.php` | Web Push et WebAuthn sans librairie |
 | `bin/refresh-saq.php` | Cron du mardi (lancé aux 15 minutes, ne travaille qu'une fois, au jour et à l'heure choisis dans l'administration) |
-| `bin/verifier.sh` | Vérification avant publication |
+| `bin/essais.sh` | Essais du code dans la copie de travail (syntaxe, tests des fonctions, versions), lancés par `projet-git commit` et `projet-git publier` |
+| `bin/verifier.sh` | Vérification de l'application en ligne, lancée par `projet-git publier` après la publication |
 | `public/app.js`, `public/app.css`, `public/sw.js` | Interface et service worker |
 | `db/schema.sql`, `db/migrations/` | Schéma de la base et migrations (voir `db/migrations/README.md`) |
 | `deploy/` | Copies de référence de la configuration du serveur (sans secret) |
@@ -53,13 +54,15 @@ Les routes sont des fichiers inclus dans la portée de `index.php` : elles parta
 
 ## Publier un changement
 
-1. Éditer dans `/var/www/tchin` (en root). Les fichiers restent `root:tchin` en 640, les dossiers en 750. Vérifier avec `ls -la`.
+Règle commune à tous les projets du serveur : `/opt/kaifi/README.md`, section « Git, la règle ». On ne modifie jamais un fichier directement dans `/var/www/tchin`.
+
+1. Ouvrir la copie de travail : `/opt/kaifi/bin/projet-git travail tchin`, puis éditer dans `/root/travail/tchin` (en root).
 2. Si `public/app.js` ou `public/app.css` change : augmenter le numéro `?v=` dans `src/views.php` (fonction `page()`) ET dans la liste `STATIC` de `public/sw.js`, et changer `CACHE` dans `public/sw.js`. Sinon le téléphone garde l'ancienne version (cache d'un an et service worker).
 3. Ajouter l'entrée au journal : nouvelle version en tête du tableau de `src/changelog.php`, et `APP_VERSION`. Le `CACHE` de `public/sw.js` doit contenir `tchin-v` suivi de cette version.
-4. Lancer `bin/verifier.sh` : il doit finir par « Tout est beau. ». Il vérifie la syntaxe PHP et JavaScript, lance les tests des fonctions de calcul (`tests/run.php`), vérifie l'absence de copies `.bak` et la concordance des numéros de version, et fait un test de fumée sur Apache local.
-5. Un commit git par changement.
+4. Un commit par changement : `/opt/kaifi/bin/projet-git commit tchin "message"`. Il lance `bin/essais.sh` (syntaxe PHP et JavaScript, tests des fonctions de calcul de `tests/run.php`, concordance des numéros de version) et ne valide rien si un essai échoue.
+5. Mettre en production : `/opt/kaifi/bin/projet-git publier tchin`. Il relance les essais, publie, remet les permissions (`root:tchin`, fichiers en 640, dossiers en 750), lance `bin/verifier.sh` (doit finir par « Tout est beau. » : mêmes contrôles, plus l'absence de copies `.bak` et un test de fumée sur Apache local) et pose l'étiquette `v` suivie de la version si elle a monté. Revenir en arrière : `/opt/kaifi/bin/projet-git retour tchin`.
 6. Textes de l'interface : français québécois, tutoiement, jamais de tiret long ni de tiret moyen.
-7. Toute migration de la base se fait en root, selon `db/migrations/README.md` (le compte de l'app ne peut pas faire de DDL).
+7. Toute migration de la base se fait en root, selon `db/migrations/README.md` (le compte de l'app ne peut pas faire de DDL), avec l'accord de Marc et avant de publier le code qui en dépend. Publier ensuite avec `projet-git publier tchin --migrations`.
 
 ## Les crons
 
