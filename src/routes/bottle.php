@@ -1,11 +1,11 @@
 <?php
 declare(strict_types=1);
 
-/* Routes : fiche d'une bouteille et ses appels JS (niveau, prix, photo, arômes, note).
- * Incluses par public/index.php, dans sa portée : $path, $post (et après la connexion : $uid, $guest).
- * Chaque bloc ne répond qu'à ses propres chemins et se termine par une sortie (page, redirection, JSON). */
+/* Routes: bottle page and its JS calls (level, price, photo, aromas, rating).
+ * Included by public/index.php, inside its scope: $path, $post (and after the login check: $uid, $guest).
+ * Each block only answers its own paths and ends with an exit (page, redirect, JSON). */
 
-/* ---------- Pouces ---------- */
+/* ---------- Thumbs up / down ---------- */
 if ($path === '/niveau' && $post) {
     $in = json_in();
     $l = in_array($in['level'] ?? null, [25, 50, 75], true) ? $in['level'] : null;
@@ -35,7 +35,7 @@ if (preg_match('~^/photo/(\d+)$~', $path, $m)) {
     exit;
 }
 
-/* ---------- Arômes (appel JS) ---------- */
+/* ---------- Aromas (JS call) ---------- */
 if ($path === '/aromes' && $post) {
     $in = json_in();
     $id = (int)($in['id'] ?? 0);
@@ -48,21 +48,21 @@ if ($path === '/aromes' && $post) {
     json_out(['aromas' => $list]);
 }
 
-/* ---------- Note sur 5 (appel JS) ---------- */
+/* ---------- Rating out of 5 (JS call) ---------- */
 if ($path === '/note' && $post) {
     $in = json_in();
     $id = (int)($in['id'] ?? 0);
     $cur = q('SELECT rating FROM bottles WHERE id = ?', [$id])->fetchColumn();
     if ($cur === false) json_out(['error' => 'Introuvable'], 404);
     $r = (int)($in['r'] ?? 0);
-    $r = ($r >= 1 && $r <= 5 && $r !== (int)$cur) ? $r : null;   // toucher la note actuelle l'enlève
-    // 4-5 étoiles : aimée ; 1-2 : pas aimée ; 3 ou rien : neutre
+    $r = ($r >= 1 && $r <= 5 && $r !== (int)$cur) ? $r : null;   // tapping the current rating clears it
+    // 4-5 stars: liked; 1-2: disliked; 3 or none: neutral
     $liked = $r === null || $r === 3 ? null : ($r >= 4 ? 1 : -1);
     q('UPDATE bottles SET rating = ?, liked = ? WHERE id = ?', [$r, $liked, $id]);
     json_out(['rating' => $r]);
 }
 
-/* ---------- Fiche d'une bouteille ---------- */
+/* ---------- Bottle page ---------- */
 if (preg_match('~^/b/(\d+)(/(\w+))?$~', $path, $m)) {
     $id = (int)$m[1];
     $act = $m[3] ?? '';
@@ -73,15 +73,15 @@ if (preg_match('~^/b/(\d+)(/(\w+))?$~', $path, $m)) {
         $paid = (string)($_POST['price_paid'] ?? '');
         $paidV = parse_price($paid);
         if ($paidV === false) { flash(price_error($paid)); redirect("/b/$id"); }
-        // Bouteille ajoutée sans la SAQ : nom, format et degré se corrigent ici
-        $manuelle = $b['saq_code'] === null;
-        $name = $manuelle ? clip($_POST['name'] ?? '', 200) : null;
-        if ($manuelle && $name === null) { flash('Il faut au moins un nom.'); redirect("/b/$id"); }
+        // Bottle added without the SAQ: name, format and alcohol can be edited here
+        $manual = $b['saq_code'] === null;
+        $name = $manual ? clip($_POST['name'] ?? '', 200) : null;
+        if ($manual && $name === null) { flash('Il faut au moins un nom.'); redirect("/b/$id"); }
         q('UPDATE bottles SET price_paid = ?, threshold = ?, notes = ?, family = ? WHERE id = ?', [
             $paidV, max(-1, min(99, (int)($_POST['threshold'] ?? 0))),
             mb_substr(trim((string)($_POST['notes'] ?? '')), 0, (int)conf('notes_max')), clip($_POST['family'] ?? '', 80), $id,
         ]);
-        if ($manuelle) {
+        if ($manual) {
             q('UPDATE bottles SET name = ?, format = ?, alcohol = ? WHERE id = ? AND saq_code IS NULL', [
                 $name, clip($_POST['format'] ?? '', 40), clip($_POST['alcohol'] ?? '', 20), $id,
             ]);
@@ -96,31 +96,31 @@ if (preg_match('~^/b/(\d+)(/(\w+))?$~', $path, $m)) {
         redirect('/?voir=tout');
     }
 
-    $ro = $guest;   // l'invité regarde sans rien modifier
+    $ro = $guest;   // guests can look but not change anything
     $mv = q('SELECT delta, unit_price, at FROM movements WHERE bottle_id = ? ORDER BY at DESC LIMIT ' . (int)conf('historique'), [$id])->fetchAll();
     $qty = (int)$b['qty'];
     $lvl = $b['level'] !== null ? (int)$b['level'] : null;
     $rating = $b['rating'] !== null ? (int)$b['rating'] : null;
 
-    // En-tête
+    // Header
     $chips = array_filter([$b['subtype'] ?: $b['family'], $b['country']]);
     $h = '<article class="fx-hero"><img class="fx-pic" src="' . photo_url($b) . '" alt="">'
         . '<div class="fx-id">' . implode('', array_map(fn($c) => '<span class="fx-chip">' . e($c) . '</span>', $chips))
         . '<h1>' . e($b['name']) . '</h1>'
         . '<p class="fx-sub">' . e(implode(' · ', array_filter([$b['format'], $b['alcohol'], $b['producer']]))) . '</p>'
         . ($ro ? stars($rating) : star_picker($id, $rating))
-        . ($b['saq_code'] ? '<a class="fx-saq" href="' . e(saq_url($b['saq_code'])) . '" target="_blank" rel="noopener">' . ($b['saq_reviews'] ? 'SAQ ' . (int)$b['saq_rating'] . ' % <span>· ' . (int)$b['saq_reviews'] . ' avis</span>' : 'Voir à la SAQ') . ' <span class="ext">' . icon('externe', 14) . '</span></a>' : '')
+        . ($b['saq_code'] ? '<a class="fx-saq" href="' . e(saq_url($b['saq_code'])) . '" target="_blank" rel="noopener">' . ($b['saq_reviews'] ? 'SAQ ' . (int)$b['saq_rating'] . ' % <span>· ' . (int)$b['saq_reviews'] . ' avis</span>' : 'Voir à la SAQ') . ' <span class="ext">' . icon('external', 14) . '</span></a>' : '')
         . '<div class="fx-tags">' . ($ro ? '' : promo_tag($b)) . taste_tag($b) . ($qty <= 0 ? '<span class="tag miss">à sec</span>' : '') . '</div>'
         . '</div></article>';
 
-    // Bouteille ouverte
+    // Opened bottle
     if ($qty > 0) {
         $days = $b['opened_at'] ? (int)floor((time() - strtotime($b['opened_at'])) / 86400) : null;
         $h .= '<section class="fx-card"><p class="fx-k"><span>Bouteille ouverte</span><span class="opened">' . ($days !== null ? 'depuis ' . ($days === 0 ? 'aujourd\'hui' : $days . ' jour' . ($days > 1 ? 's' : '')) : '') . '</span></p>'
             . '<div class="fx-lvl">' . level_gauge($lvl) . ($ro ? '<span class="muted">' . ($lvl ? ['75' => '¾', '50' => '½', '25' => '¼'][(string)$lvl] : 'Pleine') . '</span>' : level_picker($id, $lvl)) . '</div></section>';
     }
 
-    // Arômes de dégustation (l'invité voit seulement ceux qui sont choisis)
+    // Tasting aromas (guests only see the selected ones)
     $aro = array_values(array_filter(array_map('trim', explode(',', (string)$b['aromas']))));
     if (!$ro) {
         $h .= '<section class="fx-card"><p class="fx-k"><span>Arômes de dégustation</span></p><div class="aromas" data-id="' . $id . '" role="group" aria-label="Arômes de dégustation">';
@@ -134,12 +134,12 @@ if (preg_match('~^/b/(\d+)(/(\w+))?$~', $path, $m)) {
             . implode('', array_map(fn($a) => '<span class="on">' . e($a) . '</span>', $aro)) . '</div></section>';
     }
 
-    // Valeur
+    // Value
     if (!$ro && ($b['saq_price'] !== null || $b['price_paid'] !== null)) {
         $deal = $b['price_paid'] !== null && $b['saq_price'] !== null ? (float)$b['saq_price'] - (float)$b['price_paid'] : 0;
         $ph = $b['saq_code'] ? q('SELECT price FROM price_history WHERE saq_code = ? AND price IS NOT NULL ORDER BY d DESC LIMIT 12', [$b['saq_code']])->fetchAll(PDO::FETCH_COLUMN) : [];
         $h .= '<section class="fx-card pricebtn" data-id="' . $id . '" role="button" tabindex="0" aria-label="Historique des prix"><p class="fx-k"><span>Valeur</span>'
-            . ($deal >= max(0.01, (float)conf('bonne_affaire')) ? '<span class="good">payée ' . money($deal) . ' sous le prix SAQ</span>' : '<span>' . icon('courbe', 14) . ' historique</span>') . '</p>'
+            . ($deal >= max(0.01, (float)conf('bonne_affaire')) ? '<span class="good">payée ' . money($deal) . ' sous le prix SAQ</span>' : '<span>' . icon('chart', 14) . ' historique</span>') . '</p>'
             . '<div class="fx-val"><div><small>SAQ</small><b>' . (money($b['saq_price']) ?: '?') . '</b></div><div><small>Payé</small><b>' . (money($b['price_paid']) ?: '?') . '</b></div></div>';
         if (count($ph) > 1) {
             $ph = array_reverse(array_map('floatval', $ph)); [$lo, $hi] = chart_range($ph);
@@ -148,7 +148,7 @@ if (preg_match('~^/b/(\d+)(/(\w+))?$~', $path, $m)) {
         $h .= '</section>';
     }
 
-    // Cocktails avec cette bouteille
+    // Cocktails using this bottle
     $stock = array_column(q('SELECT id, qty FROM bottles WHERE qty > 0')->fetchAll(), 'qty', 'id');
     $cks = [];
     foreach (q('SELECT id, body FROM recipes WHERE liked IS NULL OR liked = 1')->fetchAll() as $r) {
@@ -167,12 +167,12 @@ if (preg_match('~^/b/(\d+)(/(\w+))?$~', $path, $m)) {
                : 'Propose-moi un cocktail avec ma bouteille « ' . $b['name'] . ' » (id ' . $id . '), faisable avec ce que j\'ai.';
     $h .= '<section class="fx-card"><p class="fx-k"><span>Avec cette bouteille</span><span>' . count($cks) . ' favori' . (count($cks) > 1 ? 's' : '') . '</span></p>';
     foreach (array_slice($cks, 0, (int)conf('avec_cocktails')) as $c) {
-        $h .= '<a class="fx-ck" href="/favoris#c' . $c['id'] . '"><span>' . icon('barmaide', 16) . ' ' . e($c['nom']) . '</span><small>' . ($c['miss'] ? 'il manque ' . $c['miss'] : 'faisable') . '</small></a>';
+        $h .= '<a class="fx-ck" href="/favoris#c' . $c['id'] . '"><span>' . icon('bartender', 16) . ' ' . e($c['nom']) . '</span><small>' . ($c['miss'] ? 'il manque ' . $c['miss'] : 'faisable') . '</small></a>';
     }
     if (!$cks) $h .= '<p class="muted small">Aucun cocktail favori avec cette bouteille pour l\'instant.</p>';
-    $h .= '</section>';   // le bouton Lexie est dans la barre du bas
+    $h .= '</section>';   // the Lexie button lives in the bottom bar
 
-    // Détails, notes et historique
+    // Details, notes and history
     $det = array_filter([
         'Type' => $b['subtype'], 'Format' => $b['format'], 'Degré' => $b['alcohol'], 'Couleur' => $b['color'],
         'Pays' => trim(($b['country'] ?? '') . ($b['region'] ? ', ' . $b['region'] : ''), ', '), 'Producteur' => $b['producer'],
@@ -205,12 +205,12 @@ if (preg_match('~^/b/(\d+)(/(\w+))?$~', $path, $m)) {
     }
     $h .= '</details>';
 
-    // Barre fixe en bas
+    // Fixed bottom bar
     $h .= '<div class="fx-dock">'
         . ($ro ? '<span class="fx-n">' . $qty . ' au bar</span>'
               : '<div class="qty" data-id="' . $id . '" data-name="' . e($b['name']) . '"><button data-d="-1" aria-label="Moins">−</button><b>' . $qty . '</b><button data-d="1" aria-label="Plus">+</button></div>')
-        . ($b['saq_code'] ? '<a class="fx-dk" href="' . e(saq_url($b['saq_code'])) . '" target="_blank" rel="noopener">' . icon('externe', 16) . ' SAQ</a>' : '')
-        . '<a class="fx-dk lexie" href="/cocktails?say=' . rawurlencode($ask) . '">' . icon('barmaide', 18) . ' ' . e(lexie_name()) . '</a></div>'
+        . ($b['saq_code'] ? '<a class="fx-dk" href="' . e(saq_url($b['saq_code'])) . '" target="_blank" rel="noopener">' . icon('external', 16) . ' SAQ</a>' : '')
+        . '<a class="fx-dk lexie" href="/cocktails?say=' . rawurlencode($ask) . '">' . icon('bartender', 18) . ' ' . e(lexie_name()) . '</a></div>'
         . '<meta name="csrf" content="' . csrf() . '">';
     page($b['name'], '<div class="fiche2">' . $h . '</div>');
 }

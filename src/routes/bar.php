@@ -1,20 +1,20 @@
 <?php
 declare(strict_types=1);
 
-/* Routes : scanner, vitrine du bar, recherche globale, quantités, ajout de bouteilles, liste « À sec ».
- * Incluses par public/index.php, dans sa portée : $path, $post (et après la connexion : $uid, $guest).
- * Chaque bloc ne répond qu'à ses propres chemins et se termine par une sortie (page, redirection, JSON). */
+/* Routes: scanner, bar showcase, global search, quantities, adding bottles, "À sec" (empty) list.
+ * Included by public/index.php, inside its scope: $path, $post (and after the login check: $uid, $guest).
+ * Each block only answers its own paths and ends with an exit (page, redirect, JSON). */
 
 /* ---------- Scanner ---------- */
 if ($path === '/scan/lookup' && $post) {
     if (!quota_ok($uid, 'scan', (int)conf('quota_scan'))) json_out(['error' => 'Doucement, réessaie dans quelques minutes.'], 429);
-    session_write_close();   // la recherche à la SAQ peut être lente : on ne bloque pas les autres pages
+    session_write_close();   // the SAQ search can be slow: don't block the other pages
     $code = (string)(json_in()['code'] ?? '');
     if (cup_norm($code) === '') json_out(['error' => 'Code-barres invalide.'], 400);
     $local = fn(array $b): array => ['local' => ['id' => (int)$b['id'], 'name' => $b['name'], 'qty' => (int)$b['qty'], 'format' => $b['format'], 'photo' => $b['image'] ? '/photo/' . $b['id'] : '/logo-icon.png?v=3']];
     if ($b = cup_find_local($code)) json_out($local($b));
     if ($p = cup_find_saq($code)) {
-        // La SAQ garde parfois un autre code-barres que celui de la bouteille : elle est peut-être déjà au bar
+        // The SAQ sometimes keeps a different barcode than the bottle's: it may already be in the bar
         $ex = q('SELECT id, name, qty, format, image FROM bottles WHERE saq_code = ?', [$p['saq_code']])->fetch();
         if ($ex) json_out($local($ex));
         json_out(['saq' => ['code' => $p['saq_code'], 'name' => $p['name'], 'format' => $p['format'], 'price' => money($p['saq_price']), 'photo' => $p['image_url']]]);
@@ -23,9 +23,9 @@ if ($path === '/scan/lookup' && $post) {
 }
 if ($path === '/scanner') redirect('/ajouter?scan=1');
 
-/* ---------- Inventaire ---------- */
+/* ---------- Inventory ---------- */
 if ($path === '/') {
-    // Filtres de la vitrine
+    // Showcase filters
     $filters = ['stock' => 'En stock', 'notes' => 'Notées', 'entamees' => 'Ouvertes', 'promo' => 'Promo', 'tout' => 'Tout'];
     $show = isset($filters[$_GET['voir'] ?? '']) ? $_GET['voir'] : 'stock';
     if ($guest && $show === 'promo') $show = 'stock';
@@ -66,7 +66,7 @@ if ($path === '/') {
         foreach ($list as $b) {
             $qty = (int)$b['qty'];
             $badges = ($qty > 1 ? '<span class="vt-n">×' . $qty . '</span>' : '') . ($qty <= 0 ? '<span class="vt-n dry">à sec</span>' : '');
-            $flags = (!$guest && $b['promo_price'] !== null ? '<span class="vt-f promo" title="En promo" role="img" aria-label="En promo">' . icon('promo', 13) . '</span>' : '') . (taste_tag($b) ? '<span class="vt-f" title="À goûter" role="img" aria-label="À goûter">' . icon('sablier', 13) . '</span>' : '');
+            $flags = (!$guest && $b['promo_price'] !== null ? '<span class="vt-f promo" title="En promo" role="img" aria-label="En promo">' . icon('promo', 13) . '</span>' : '') . (taste_tag($b) ? '<span class="vt-f" title="À goûter" role="img" aria-label="À goûter">' . icon('hourglass', 13) . '</span>' : '');
             $h .= '<a class="tile' . ($qty <= 0 ? ' dry' : '') . '" href="/b/' . $b['id'] . '" data-name="' . e(mb_strtolower($b['name'] . ' ' . $b['family'] . ' ' . $b['subtype'] . ' ' . ($twins[(int)$b['id']] ?? ''))) . '">'
                 . '<span class="vt-ph"><img src="' . photo_url($b) . '" alt="" loading="lazy">' . $badges
                 . ($flags ? '<span class="vt-flags">' . $flags . '</span>' : '')
@@ -81,7 +81,7 @@ if ($path === '/') {
     page('Bar', $h, '/');
 }
 
-/* ---------- Recherche globale (appel JS) ---------- */
+/* ---------- Global search (JS call) ---------- */
 if ($path === '/recherche' && !$guest) {
     $t = trim(mb_substr((string)($_GET['q'] ?? ''), 0, 60));
     if (mb_strlen($t) < 2) json_out(['bottles' => [], 'cocktails' => []]);
@@ -98,13 +98,13 @@ if ($path === '/recherche' && !$guest) {
     ]);
 }
 
-/* ---------- Changer la quantité (appel JS) ---------- */
+/* ---------- Change the quantity (JS call) ---------- */
 if ($path === '/qty' && $post) {
     $id = (int)($_POST['id'] ?? 0);
     $d = (int)($_POST['d'] ?? 0) >= 0 ? 1 : -1;
     $b = q('SELECT price_paid, saq_price FROM bottles WHERE id = ?', [$id])->fetch();
     if (!$b) { http_response_code(404); exit; }
-    // Un seul UPDATE conditionnel : deux « −1 » en même temps ne peuvent pas descendre sous zéro
+    // A single conditional UPDATE: two simultaneous "-1" can never go below zero
     $changed = $d > 0
         ? q('UPDATE bottles SET qty = qty + 1, last_moved_at = NOW() WHERE id = ?', [$id])->rowCount()
         : q('UPDATE bottles SET qty = qty - 1, last_moved_at = NOW(), level = NULL, opened_at = NULL WHERE id = ? AND qty > 0', [$id])->rowCount();
@@ -114,7 +114,7 @@ if ($path === '/qty' && $post) {
     exit;
 }
 
-/* ---------- Ajouter ---------- */
+/* ---------- Add ---------- */
 if ($path === '/ajouter') {
     $shared = trim(implode(' ', array_filter([(string)($_GET['url'] ?? ''), (string)($_GET['text'] ?? ''), (string)($_GET['title'] ?? '')])));
     $err = '';
@@ -207,7 +207,7 @@ if ($path === '/ajouter') {
         . '<button class="btn ghost">Ajouter</button></form></details>', '/ajouter');
 }
 
-/* ---------- Liste d'achat ---------- */
+/* ---------- Shopping list ---------- */
 if ($path === '/acheter') {
     $rows = q('SELECT b.* FROM bottles b
         WHERE b.threshold >= 0

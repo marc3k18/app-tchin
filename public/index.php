@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 
-/* ================= Santé (Uptime Kuma) =================
- * Avant tout le reste : aucune session, aucun cookie. Le chargement de bootstrap.php
- * lit déjà la base, donc il est dans le try pour répondre 503 si MariaDB ne répond pas. */
+/* ================= Health check (/sante, used by Uptime Kuma) =================
+ * Before anything else: no session, no cookie. Loading bootstrap.php already
+ * reads the database, so it sits inside the try to answer 503 when MariaDB is down. */
 if ((rtrim((string)parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/') ?: '/') === '/sante') {
     header('Content-Type: text/plain; charset=utf-8');
     header('Cache-Control: no-store');
@@ -11,7 +11,7 @@ if ((rtrim((string)parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/')
         require __DIR__ . '/../src/bootstrap.php';
         $ok = (int)db()->query('SELECT 1')->fetchColumn() === 1;
     } catch (Throwable $ex) {
-        error_log('Tchin /sante : ' . $ex->getMessage());
+        error_log('Tchin /sante: ' . $ex->getMessage());
         $ok = false;
     }
     http_response_code($ok ? 200 : 503);
@@ -44,19 +44,19 @@ function json_in(): array
 
 $path = rtrim((string)parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/') ?: '/';
 
-/* ================= Aiguillage =================
- * Les routes sont dans src/routes/. L'ordre compte seulement autour du contrôle de connexion :
- * publics et connexion avant, tout le reste après. */
-require __DIR__ . '/../src/routes/publics.php';
+/* ================= Routing =================
+ * Routes live in src/routes/. Order only matters around the login check:
+ * public files and authentication before it, everything else after. */
+require __DIR__ . '/../src/routes/public.php';
 
 start_session();
 $post = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
 if ($post) check_csrf();
 
 
-require __DIR__ . '/../src/routes/connexion.php';
+require __DIR__ . '/../src/routes/auth.php';
 
-/* ================= Tout le reste exige une connexion (ou un lien invité) ================= */
+/* ================= Everything else requires a login (or a guest link) ================= */
 $guest = false;
 if (!user() && !empty($_SESSION['guest'])) {
     $g = $_SESSION['guest'];
@@ -72,14 +72,14 @@ if (!user() && !empty($_SESSION['guest'])) {
     $uid = (int)user()['id'];
 }
 
-require __DIR__ . '/../src/routes/compte.php';
+require __DIR__ . '/../src/routes/account.php';
 require __DIR__ . '/../src/routes/bar.php';
-require __DIR__ . '/../src/routes/fiche.php';
+require __DIR__ . '/../src/routes/bottle.php';
 require __DIR__ . '/../src/routes/lexie.php';
-require __DIR__ . '/../src/routes/favoris.php';
+require __DIR__ . '/../src/routes/favorites.php';
 require __DIR__ . '/../src/routes/stats.php';
 
-/* ---------- Administration ---------- */
+/* ---------- Admin ---------- */
 if (str_starts_with($path, '/admin')) {
     require __DIR__ . '/../src/admin.php';
 }

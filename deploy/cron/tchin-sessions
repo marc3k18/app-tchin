@@ -1,2 +1,2 @@
-# Ménage des sessions anonymes de Tchin
-23 4 * * * root /usr/local/sbin/tchin-sessions-menage >> /var/log/tchin-sessions.log 2>&1
+# Daily cleanup of Tchin's anonymous sessions
+23 4 * * * root /usr/local/sbin/tchin-sessions-cleanup >> /var/log/tchin-sessions.log 2>&1

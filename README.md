@@ -1,112 +1,148 @@
 # Tchin
 
-Tchin est l'inventaire du bar de Marc : les bouteilles, ce qu'il en reste, ce qu'elles valent et ce qu'il faut racheter.
-Lexie, la barmaide (Gemini), propose des cocktails avec ce qu'il y a dans le bar et dans le frigo.
-Chaque mardi, l'app relit les fiches de la SAQ : prix, disponibilité et promos, avec une notification quand une bouteille suivie est en promo.
-C'est une app personnelle installée sur un téléphone Android (PWA), utilisée quelques fois par année. Un lien invité en lecture seule permet de montrer le bar.
-Elle est volontairement simple : PHP sans framework, aucune dépendance, aucune étape de compilation.
+[![CI](https://github.com/marc3k18/app-tchin/actions/workflows/ci.yml/badge.svg)](https://github.com/marc3k18/app-tchin/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-## Contexte technique
+**Tchin** is a self-hosted home bar inventory app. It tracks your bottles, how much is left in each one,
+what they are worth and what needs to be bought again. Lexie, a virtual bartender powered by Google Gemini,
+suggests cocktails based on what is actually in your bar and your fridge.
 
-| Élément | Valeur |
+It is built for Québec: product data, prices and promotions come from the [SAQ](https://www.saq.com) catalogue,
+and the user interface is in Québec French. The code and documentation are in English.
+
+> Tchin is a personal project. It is not affiliated with, endorsed by or connected to the SAQ or Google.
+
+## Features
+
+- **Inventory**: add bottles by scanning a barcode, pasting a SAQ link or typing a product code. Name, format, alcohol, country, region, producer, colour, taste profile and photo are filled in automatically. Bottles can also be added by hand.
+- **Levels and value**: track the fill level of opened bottles, the price paid versus the SAQ price, and the total value of the bar over time.
+- **Shopping list**: bottles at or below their threshold go to the "À sec" list.
+- **Lexie, the bartender**: a chat that proposes recipes using only the bottles in stock (or tells you what to buy), respects your likes and dislikes, adapts to the time of day and season, and can read its answers aloud.
+- **Weekly SAQ refresh**: prices, availability, promotions and customer ratings are refreshed once a week, with a push notification when a favourite or empty bottle goes on sale.
+- **Favourites**: rate bottles and cocktails, keep favourite recipes and print a cocktail menu.
+- **Statistics**: most valuable and most used bottles, forgotten bottles, value history.
+- **Guest link**: a time-limited, read-only link to show your bar (and chat with Lexie) without an account.
+- **Security**: passkeys (WebAuthn), Argon2id passwords checked against Have I Been Pwned, Cloudflare Turnstile on login, rate limits, strict CSP, CSRF protection on every form.
+- **Installable PWA** with an offline cache for static files and Web Push notifications.
+- **Admin page**: users, Lexie's personality and limits, Gemini model, SAQ refresh schedule, security limits; JSON export and import.
+
+## Tech stack
+
+| Layer | Choice |
 |---|---|
-| Serveur | kaifi-home-app : LXC 116 sur Proxmox vm02, Debian 13, non privilégié, DMZ VLAN 20. Serveur partagé avec d'autres applications : voir /opt/kaifi/README.md et /opt/kaifi/projets/tchin.md |
-| Accès | `pct enter 116` depuis vm02, ou le MCP « kaifi-home-app » (MetaMCP) |
-| Web | Apache 2.4 (mpm_event, proxy_fcgi), écoute seulement sur 127.0.0.1:8080 |
-| PHP | 8.6 FPM, OPcache actif, pool propre à Tchin (usager tchin, socket /run/php/tchin.sock, open_basedir, disable_functions) |
-| Base | MariaDB 11.8, base `tchin`, compte `tchin`@`localhost` limité à SELECT, INSERT, UPDATE, DELETE (aucun DDL) |
-| Exposition | Tunnel Cloudflare seulement (cloudflared), https://tchin.kaifi.ca |
-| Code | `/var/www/tchin` (dépôt git, propriétaire root, groupe tchin, lecture seule pour PHP) |
-| Écriture PHP | Seulement `/var/www/tchin/storage/` (photos SAQ, image de Lexie) |
-| Secrets | `/etc/tchin/tchin.env` (640 root:tchin). Modèle sans valeurs : `deploy/tchin.env.exemple` |
-| Sauvegardes | Dump quotidien à 2 h 40 par `/opt/kaifi/bin/sauvegarde-bd` dans `/var/backups/apps/tchin/tchin-N.sql.gz` (N = jour de la semaine, 7 jours), plus vzdump Proxmox du LXC 116 |
-| Dépendances | Aucune librairie externe. WebAuthn, CBOR et Web Push sont codés à la main. C'est voulu. |
+| Backend | PHP 8.3+ (no framework, no Composer dependencies) |
+| Database | MariaDB 10.11+ |
+| Frontend | Server-rendered HTML, vanilla JavaScript, one CSS file, service worker |
+| AI | Google Gemini API (structured JSON output) |
+| Integrations | SAQ public catalogue (GraphQL), Cloudflare Turnstile, Web Push |
 
-## Carte du code
+There is no build step and no third-party library: WebAuthn, CBOR and Web Push (RFC 8030, 8291, 8292) are implemented
+in plain PHP on top of OpenSSL. This is deliberate, to keep the attack surface and the maintenance burden small.
 
-| Fichier | Rôle |
+## Getting started
+
+### Requirements
+
+- PHP 8.3 or newer with the `pdo_mysql`, `curl`, `gd`, `openssl` and `mbstring` extensions
+- MariaDB 10.11 or newer
+- A web server that routes every request that is not a static file to `public/index.php` (an Apache example is in `deploy/apache/`)
+- HTTPS on a real host name: passkeys, service workers and Web Push only work over HTTPS
+- Cloudflare Turnstile keys for the login page (free; for local development use Cloudflare's
+  [test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/))
+- A Google Gemini API key, for Lexie
+
+### Install
+
+1. Clone the repository, for example into `/var/www/tchin`.
+2. Create the database and an app account limited to data access:
+
+   ```sh
+   mariadb -e "CREATE DATABASE tchin CHARACTER SET utf8mb4;
+               CREATE USER 'tchin'@'localhost' IDENTIFIED BY 'change-me';"
+   mariadb tchin < db/schema.sql
+   mariadb tchin < db/migrations/0001-app-privileges.sql
+   ```
+
+3. Copy `deploy/tchin.env.example` to `/etc/tchin/tchin.env` (or point the `TCHIN_ENV_FILE` environment variable
+   to another path), fill in the values and restrict it (`chmod 640`).
+4. Make `storage/` writable by the PHP user. It holds the downloaded SAQ photos and the bartender image.
+5. Point your web server's document root to `public/`. Reference configurations for Apache, PHP-FPM and cron are in `deploy/`.
+6. Create the first admin account. The admin page manages users afterwards; for the very first one, generate a
+   password hash and insert it from the `mariadb tchin` client:
+
+   ```sh
+   php -r 'echo password_hash($argv[1], PASSWORD_ARGON2ID), PHP_EOL;' 'your-long-password'
+   ```
+
+   ```sql
+   INSERT INTO users (username, is_admin, pass_hash) VALUES ('admin', 1, '<paste the hash here>');
+   ```
+
+7. Install the cron jobs from `deploy/cron/` (weekly SAQ refresh and session cleanup).
+
+See [docs/deployment.md](docs/deployment.md) for the production setup, backups and the release checklist.
+
+### Configuration
+
+Secrets and connection details live in the environment file (`deploy/tchin.env.example` lists every key).
+Everything else, from Lexie's personality to the SAQ refresh schedule, is set in the app's admin page.
+
+| Key | Purpose |
 |---|---|
-| `public/index.php` | Point d'entrée, /sante, aiguillage vers `src/routes/*.php`, contrôle de connexion et invité |
-| `src/bootstrap.php` | env(), db(), q(), setting(), session, CSRF, user(), quotas, mots de passe, tentatives |
-| `src/config.php` | Réglages de l'administration : conf_defs(), conf(), conf_save(), conf_form() |
-| `src/views.php` | page() (gabarit HTML + CSP), composants HTML, icônes (icon()), export et import |
-| `src/changelog.php` | Journal des changements et `APP_VERSION` |
-| `src/routes/publics.php` | Manifeste PWA, photos publiques `/p/ID-HASH.jpg` |
-| `src/routes/connexion.php` | /login, clés d'accès à la connexion, /logout, /changelog, /invite/TOKEN |
-| `src/routes/compte.php` | /confirmer, clés d'accès, mot de passe, push, lien invité, /export, /compte |
-| `src/routes/bar.php` | /scan/lookup, / (vitrine), /recherche, /qty, /ajouter, /acheter |
-| `src/routes/fiche.php` | /niveau, /prix/ID, /photo/ID, /aromes, /note, /b/ID (+ save, delete) |
-| `src/routes/lexie.php` | /barmaide-img, /cuisine, /lexie, /lexie/nouveau, /cocktails |
-| `src/routes/favoris.php` | /vote, /favoris (+ ajouter, supprimer, imprimer) |
-| `src/routes/stats.php` | /stats |
-| `src/admin.php` | /admin et toutes ses actions |
-| `src/lexie.php`, `src/gemini.php` | Conversation avec Gemini, schéma JSON, garde-fous. Modèle par défaut : `GEMINI_MODELE_DEFAUT` |
-| `src/saq.php`, `src/scan.php` | Lecture des fiches SAQ, recherche, code-barres |
-| `src/push.php`, `src/webauthn.php` | Web Push et WebAuthn sans librairie |
-| `bin/refresh-saq.php` | Cron du mardi (lancé aux 15 minutes, ne travaille qu'une fois, au jour et à l'heure choisis dans l'administration) |
-| `bin/essais.sh` | Essais du code dans la copie de travail (syntaxe, tests des fonctions, versions), lancés par `projet-git commit` et `projet-git publier` |
-| `bin/verifier.sh` | Vérification de l'application en ligne, lancée par `projet-git publier` après la publication |
-| `public/app.js`, `public/app.css`, `public/sw.js` | Interface et service worker |
-| `db/schema.sql`, `db/migrations/` | Schéma de la base et migrations (voir `db/migrations/README.md`) |
-| `deploy/` | Copies de référence de la configuration du serveur (sans secret) |
+| `APP_URL` | Public URL of the app, e.g. `https://tchin.example.com` (passkeys, push, guest links) |
+| `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS` | MariaDB connection |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini access for Lexie (can be overridden in the admin page) |
+| `TURNSTILE_SITEKEY`, `TURNSTILE_SECRET` | Cloudflare Turnstile on the login page |
 
-Les routes sont des fichiers inclus dans la portée de `index.php` : elles partagent `$path`, `$post`, `$uid`, `$guest`. Chaque bloc `if ($path === ...)` se termine par une sortie (`page()`, `redirect()`, `json_out()`).
+## Development
 
-## Publier un changement
+```sh
+bash bin/test.sh
+```
 
-Règle commune à tous les projets du serveur : `/opt/kaifi/README.md`, section « Git, la règle ». On ne modifie jamais un fichier directement dans `/var/www/tchin`.
+runs the PHP and JavaScript syntax checks, the unit tests in `tests/run.php` and the static file version checks.
+The unit tests need a database with the schema loaded (they read settings, never write); CI does the same with a
+MariaDB service container. After a deployment, `bin/smoke-test.sh` also checks the live app through the local web server.
 
-1. Ouvrir la copie de travail : `/opt/kaifi/bin/projet-git travail tchin`, puis éditer dans `/root/travail/tchin` (en root).
-2. Si `public/app.js` ou `public/app.css` change : augmenter le numéro `?v=` dans `src/views.php` (fonction `page()`) ET dans la liste `STATIC` de `public/sw.js`, et changer `CACHE` dans `public/sw.js`. Sinon le téléphone garde l'ancienne version (cache d'un an et service worker).
-3. Ajouter l'entrée au journal : nouvelle version en tête du tableau de `src/changelog.php`, et `APP_VERSION`. Le `CACHE` de `public/sw.js` doit contenir `tchin-v` suivi de cette version.
-4. Un commit par changement : `/opt/kaifi/bin/projet-git commit tchin "message"`. Il lance `bin/essais.sh` (syntaxe PHP et JavaScript, tests des fonctions de calcul de `tests/run.php`, concordance des numéros de version) et ne valide rien si un essai échoue.
-5. Mettre en production : `/opt/kaifi/bin/projet-git publier tchin`. Il relance les essais, publie, remet les permissions (`root:tchin`, fichiers en 640, dossiers en 750), lance `bin/verifier.sh` (doit finir par « Tout est beau. » : mêmes contrôles, plus l'absence de copies `.bak` et un test de fumée sur Apache local) et pose l'étiquette `v` suivie de la version si elle a monté. Revenir en arrière : `/opt/kaifi/bin/projet-git retour tchin`.
-6. Textes de l'interface : français québécois, tutoiement, jamais de tiret long ni de tiret moyen.
-7. Toute migration de la base se fait en root, selon `db/migrations/README.md` (le compte de l'app ne peut pas faire de DDL), avec l'accord de Marc et avant de publier le code qui en dépend. Publier ensuite avec `projet-git publier tchin --migrations`.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions and the release checklist.
 
-## Les crons
+### Project layout
 
-| Fichier | Quand | Ce qu'il fait |
-|---|---|---|
-| `/etc/cron.d/tchin-saq` (copie : `deploy/cron/tchin-saq`) | Aux 15 minutes, en tchin | `bin/refresh-saq.php` : ne travaille qu'au jour et à l'heure choisis dans l'administration (groupe SAQ), une fois par jour. Journal : `/var/log/tchin-saq.log`. Essai sans rien écrire : `runuser -u tchin -- php bin/refresh-saq.php --dry` |
-| `/etc/cron.d/kaifi-sauvegarde-bd` (commun au serveur) | Chaque jour à 2 h 40, en root | Dump de la base dans `/var/backups/apps/tchin/tchin-N.sql.gz` (N = jour de la semaine) |
-| `/etc/cron.d/tchin-sessions` (copie : `deploy/cron/tchin-sessions`) | Chaque jour à 4 h 23, en root | `/usr/local/sbin/tchin-sessions-menage` (copie : `deploy/cron/tchin-sessions-menage`) : supprime les sessions anonymes de plus de 24 heures |
-
-Debian efface aussi les sessions inactives depuis 30 jours (`session.gc_maxlifetime` dans le pool `/etc/php/8.6/fpm/pool.d/tchin.conf`; sessions dans `/var/lib/php/sessions-tchin`). C'est pourquoi le réglage « Durée d'une connexion » est limité à 30 jours.
-
-## Sauvegarde et restauration
-
-- **Dump quotidien** (base seulement) : dans le LXC 116, en root :
-  `gunzip -c /var/backups/apps/tchin/tchin-N.sql.gz | mariadb tchin`
-  Prendre d'abord un dump de l'état actuel : `umask 077; mariadb-dump --single-transaction tchin > /root/tchin-AAAAMMJJ.sql`.
-- **vzdump Proxmox** (tout le LXC : code, base, photos, configuration) : restaurer le conteneur 116 depuis la sauvegarde Proxmox (attention : il contient aussi les autres applications du serveur).
-- **Instantané** avant une grosse intervention : `pct snapshot 116 nom` sur vm02, retour avec `pct rollback 116 nom` (touche tout le serveur).
-- **Export JSON** (page Administration) : pratique pour garder une copie lisible, mais ce n'est pas une sauvegarde complète. L'import reprend les bouteilles, les cocktails et l'historique des prix. Il ne reprend pas les mouvements, les statistiques, la courbe de valeur, les réglages ni les photos.
-
-## Configuration du serveur (copies dans `deploy/`)
-
-| Copie | Fichier réel |
+| Path | Role |
 |---|---|
-| `deploy/apache/tchin.conf` | `/etc/apache2/sites-enabled/tchin.conf` |
-| `deploy/php/tchin.conf` | `/etc/php/8.6/fpm/pool.d/tchin.conf` (pool durci : usager tchin, open_basedir, disable_functions, durée des sessions, limites de téléversement) |
-| `deploy/cron/*` | `/etc/cron.d/*` et `/usr/local/sbin/tchin-sessions-menage` |
-| (serveur) | Mises à jour automatiques : `/etc/apt/apt.conf.d/52kaifi-unattended`, commun au serveur |
-| `deploy/tchin.env.exemple` | `/etc/tchin/tchin.env` : les noms des clés seulement. Ne jamais copier le vrai fichier dans le dépôt. |
+| `public/index.php` | Entry point: `/sante` health check, routing to `src/routes/*.php`, login and guest checks |
+| `public/app.js`, `public/app.css`, `public/sw.js` | User interface and service worker |
+| `src/bootstrap.php` | `env()`, `db()`, `q()`, `setting()`, session, CSRF, `user()`, quotas, passwords, login attempts |
+| `src/config.php` | Admin-editable settings: `conf_defs()`, `conf()`, `conf_save()`, `conf_form()` |
+| `src/views.php` | `page()` (HTML layout and CSP), HTML components, line icons (`icon()`), export and import |
+| `src/changelog.php` | In-app changelog and `APP_VERSION` |
+| `src/routes/public.php` | PWA manifest, public photos `/p/ID-HASH.jpg` |
+| `src/routes/auth.php` | `/login`, passkey login, `/logout`, `/changelog`, `/invite/TOKEN` |
+| `src/routes/account.php` | `/confirmer`, passkeys, password, push, guest link, `/export`, `/compte` |
+| `src/routes/bar.php` | `/scan/lookup`, `/` (showcase), `/recherche`, `/qty`, `/ajouter`, `/acheter` |
+| `src/routes/bottle.php` | `/niveau`, `/prix/ID`, `/photo/ID`, `/aromes`, `/note`, `/b/ID` |
+| `src/routes/lexie.php` | `/barmaide-img`, `/cuisine`, `/lexie`, `/lexie/nouveau`, `/cocktails` |
+| `src/routes/favorites.php` | `/vote`, `/favoris` (add, remove, print) |
+| `src/routes/stats.php` | `/stats` |
+| `src/admin.php` | `/admin` and all its actions |
+| `src/lexie.php`, `src/gemini.php` | Gemini conversation, JSON schema, guards |
+| `src/saq.php`, `src/scan.php` | SAQ product data, search and barcodes |
+| `src/push.php`, `src/webauthn.php` | Web Push and WebAuthn, without libraries |
+| `bin/refresh-saq.php` | Weekly SAQ refresh (cron) |
+| `bin/test.sh`, `bin/smoke-test.sh`, `tests/run.php` | Checks and unit tests |
+| `db/schema.sql`, `db/migrations/` | Database schema and migrations |
+| `deploy/` | Reference server configuration (no secrets) |
 
-Ce sont des copies de référence : modifier le fichier réel sur le serveur, puis recopier ici.
+URL paths, stored setting keys and the recipe JSON format keep their French names: they are part of the
+user-facing app and of the stored data.
 
-## Choix assumés
+## Security
 
-- Aucune dépendance : pas de Composer, pas de npm, pas de framework, pas de compilation. WebAuthn, CBOR et Web Push sont codés à la main.
-- Le bar est partagé entre les usagers : il n'y a qu'un inventaire.
-- Le compte MariaDB de l'app n'a pas de DDL. Les migrations se font en root.
-- Apache n'écoute que sur 127.0.0.1 : tout passe par le tunnel Cloudflare.
-- Toutes les requêtes SQL passent par `q()` (requêtes préparées) et toutes les sorties HTML par `e()`. CSP stricte, sans script en ligne.
-- Les icônes de l'interface sont des SVG au trait faits maison (`icon()` dans `src/views.php`). Les émojis restent dans le contenu : textes de Lexie, boutons de suggestion, notifications.
+Please report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
-## Licence
+## License
 
-Logiciel privé de Marc (marc3k18). Tous droits réservés : voir `LICENSE`.
+Tchin is released under the [MIT License](LICENSE).
 
-Aucun composant de tiers dans le dépôt : tout le code est écrit pour Tchin. L'application appelle des services externes,
-chacun selon ses propres conditions : l'API Gemini de Google (Lexie), les fiches publiques de la SAQ et Cloudflare (tunnel, Turnstile).
+The app calls external services, each under its own terms: the Google Gemini API (Lexie), the SAQ's public
+product pages and catalogue API, and Cloudflare (Turnstile). The repository contains no third-party code.

@@ -1,12 +1,16 @@
 <?php
 declare(strict_types=1);
 
-const APP_VERSION = '1.19.2';
+const APP_VERSION = '1.19.3';
 
-/** Journal des changements, la version la plus récente en premier. */
+/** Changelog shown in the app (French UI text), most recent version first. */
 function changelog(): array
 {
     return [
+        ['1.19.3', '2026-12-07', [
+            'Le code et la documentation sont maintenant en anglais, pour le dépôt public sous licence MIT. L\'app reste en français et rien ne change à l\'usage.',
+            'L\'adresse de l\'app se règle dans le fichier d\'environnement (APP_URL) au lieu d\'être écrite dans le code.',
+        ]],
         ['1.19.2', '2026-11-25', [
             'Ajout par la SAQ : le format, le degré d\'alcool, le pays, la région, le producteur, la couleur, la catégorie et la pastille de goût sont de nouveau remplis. La SAQ ne les met plus dans sa page produit, Tchin les lit maintenant directement dans son catalogue.',
             'Scanner : une bouteille est reconnue même quand la SAQ a changé son code-barres (les anciens codes sont vérifiés aussi).',

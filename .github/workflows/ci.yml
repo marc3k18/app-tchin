@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: tchin
+          MARIADB_USER: tchin
+          MARIADB_PASSWORD: tchin
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, curl, gd, openssl, mbstring
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Load the database schema
+        run: mysql -h 127.0.0.1 -u root -proot tchin < db/schema.sql
+
+      - name: Write the test environment file
+        run: |
+          cat > "$RUNNER_TEMP/tchin.env" <<'ENV'
+          APP_URL=https://tchin.example.com
+          DB_HOST=127.0.0.1
+          DB_NAME=tchin
+          DB_USER=tchin
+          DB_PASS=tchin
+          ENV
+
+      - name: Run the checks
+        run: bash bin/test.sh
+        env:
+          TCHIN_ENV_FILE: ${{ runner.temp }}/tchin.env

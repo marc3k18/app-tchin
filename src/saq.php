@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** Trouve un code SAQ dans un lien, un texte partagé ou un code tapé. */
+/** Finds a SAQ product code in a link, shared text or a typed code. */
 function saq_code_from(string $s): ?string
 {
     if (preg_match('~saq\.com/(?:fr|en)/(?:[^\s/?#]+/)*?(\d{3,9})(?:[/?#\s]|$)~i', $s, $m)) return $m[1];
@@ -16,9 +16,9 @@ function saq_url(string $code): string
 }
 
 /**
- * Détails d'une fiche par l'API GraphQL de la SAQ (depuis fin 2026, la page produit
- * ne contient plus le tableau « Infos détaillées » : il est chargé par JavaScript).
- * Retourne ['attrs' => [code => valeur], 'cats' => [[nom, niveau], ...]] ou null.
+ * Product details from the SAQ GraphQL API (since late 2026, the product page no longer
+ * contains the "Infos détaillées" table: it is loaded by JavaScript).
+ * Returns ['attrs' => [code => value], 'cats' => [[name, level], ...]] or null.
  */
 function saq_details(string $code): ?array
 {
@@ -47,7 +47,7 @@ function saq_details(string $code): ?array
     return null;
 }
 
-/** Chemin principal des catégories : Produits > Spiritueux > Liqueur et Crème > ... (sans Produits). */
+/** Main category path: Produits > Spiritueux > Liqueur et Crème > ... (without Produits). */
 function saq_cat_path(array $cats): array
 {
     $path = []; $lvl = null;
@@ -59,7 +59,7 @@ function saq_cat_path(array $cats): array
     return $path;
 }
 
-/** 750 -> « 750 ml », 1140 -> « 1,14 L » (comme l'affichait la SAQ). */
+/** 750 -> "750 ml", 1140 -> "1,14 L" (as the SAQ used to display it). */
 function saq_format_ml(?string $ml): ?string
 {
     if ($ml === null || !is_numeric($ml) || (float)$ml <= 0) return null;
@@ -68,14 +68,14 @@ function saq_format_ml(?string $ml): ?string
     return rtrim(rtrim(number_format($ml / 1000, 3, ',', ''), '0'), ',') . ' L';
 }
 
-/** 15.700000 -> « 15,7 % ». */
-function saq_alcool(?string $v): ?string
+/** 15.700000 -> "15,7 %". */
+function saq_alcohol(?string $v): ?string
 {
     if ($v === null || !is_numeric($v)) return null;
     return rtrim(rtrim(number_format((float)$v, 2, ',', ''), '0'), ',') . ' %';
 }
 
-/** Codes-barres de la fiche, du plus récent au plus ancien. La SAQ les donne ainsi : {'1999-09-25':'05013626111291', ...}. */
+/** Product barcodes, newest first. The SAQ returns them as {'1999-09-25':'05013626111291', ...}. */
 function saq_cups(?string $v): array
 {
     if (!$v || !preg_match_all("~'([0-9-]+)'\s*:\s*'(\d{6,14})'~", $v, $m, PREG_SET_ORDER)) return [];
@@ -83,7 +83,7 @@ function saq_cups(?string $v): array
     return array_values(array_unique(array_map(fn($x) => $x[2], $m)));
 }
 
-/** Lit une fiche produit SAQ. Retourne null si la fiche est introuvable. */
+/** Reads a SAQ product page. Returns null when the product does not exist. */
 function saq_fetch(string $code): ?array
 {
     $r = http_request(saq_url($code), ['timeout' => 20]);
@@ -104,7 +104,7 @@ function saq_fetch(string $code): ?array
     $promo = (bool)preg_match('~(^|\|)\s*EN PROMOTION\s*\|~iu', $title);
     $title = trim(preg_replace('~^(\s*(VENTE FINALE|NOUVEAUTÉ|EN PROMOTION)\s*\|\s*)+~iu', '', $title));
 
-    // Détails par l'API ; si elle ne répond pas, la fiche est quand même créée avec le nom, le prix et la photo.
+    // Details from the API; if it does not answer, the bottle is still created with its name, price and photo.
     $det = saq_details($code) ?? ['attrs' => [], 'cats' => []];
     $a = $det['attrs'];
     $path = saq_cat_path($det['cats']);
@@ -126,7 +126,7 @@ function saq_fetch(string $code): ?array
     $cups = saq_cups($a['cup'] ?? null);
     $region = implode(', ', array_filter([$a['region_origine'] ?? null, $a['sous_region_origine_1'] ?? null]));
 
-    // Chaque texte est coupé à la taille de sa colonne (MariaDB est en mode strict)
+    // Each text is cut to its column size (MariaDB runs in strict mode)
     return [
         'saq_code' => clip($code, 12),
         'name' => clip($title, 200),
@@ -137,7 +137,7 @@ function saq_fetch(string $code): ?array
         'format' => clip(saq_format_ml($a['format_contenant_ml'] ?? null), 40),
         'country' => clip($a['pays_origine'] ?? null, 80),
         'region' => clip($region, 80),
-        'alcohol' => clip(saq_alcool($a['pourcentage_alcool_par_volume'] ?? null), 20),
+        'alcohol' => clip(saq_alcohol($a['pourcentage_alcool_par_volume'] ?? null), 20),
         'color' => clip($a['couleur'] ?? null, 40),
         'producer' => clip($a['nom_producteur'] ?? null, 160),
         'cup' => clip($cups[0] ?? null, 20),
@@ -149,7 +149,7 @@ function saq_fetch(string $code): ?array
     ];
 }
 
-/** Télécharge la photo de la bouteille et retourne le nom du fichier local. */
+/** Downloads the bottle photo and returns the local file name. */
 function saq_save_photo(string $url, string $code): ?string
 {
     $host = strtolower((string)parse_url($url, PHP_URL_HOST));
@@ -158,7 +158,7 @@ function saq_save_photo(string $url, string $code): ?string
     if ($r['code'] !== 200 || !$r['body'] || strlen($r['body']) > 5_000_000) return null;
     $info = @getimagesizefromstring($r['body']);
     if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) return null;
-    if ($info[0] * $info[1] > 12_000_000) return null;   // au-delà, l'image décodée dépasse la mémoire PHP
+    if ($info[0] * $info[1] > 12_000_000) return null;   // beyond that, the decoded image exceeds PHP's memory limit
     $file = preg_replace('~[^0-9]~', '', $code) . '.jpg';
     if (!is_dir(PHOTO_DIR)) mkdir(PHOTO_DIR, 0750, true);
     $img = @imagecreatefromstring($r['body']);
@@ -168,7 +168,7 @@ function saq_save_photo(string $url, string $code): ?string
     return $file;
 }
 
-/** Note des clients SAQ : ['pct' => 0-100, 'n' => nombre d'avis] ou null. */
+/** SAQ customer rating: ['pct' => 0-100, 'n' => number of reviews] or null. */
 function saq_rating(string $code): ?array
 {
     $r = http_request('https://www.saq.com/graphql', [
@@ -186,7 +186,7 @@ function saq_rating(string $code): ?array
     return null;
 }
 
-/** Enregistre la note SAQ d'une bouteille. */
+/** Saves the SAQ rating of a bottle. */
 function saq_rating_save(int $id, string $code): void
 {
     $r = saq_rating($code);

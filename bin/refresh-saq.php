@@ -1,7 +1,8 @@
 <?php
 declare(strict_types=1);
-// Mise à jour hebdomadaire des prix et de la disponibilité SAQ (cron du mardi).
-// Option --dry : tout lire et calculer, sans rien écrire ni envoyer.
+// Weekly refresh of SAQ prices and availability (Tuesday cron by default).
+// --dry: read and compute everything without writing or sending anything.
+// --force: run now, ignoring the day and time set in the admin page.
 if (PHP_SAPI !== 'cli') exit;
 require __DIR__ . '/../src/bootstrap.php';
 require __DIR__ . '/../src/saq.php';
@@ -11,13 +12,13 @@ require __DIR__ . '/../src/gemini.php';
 require __DIR__ . '/../src/views.php';
 require __DIR__ . '/../src/lexie.php';
 $dry = in_array('--dry', $argv, true);
-// Le cron passe aux 15 minutes : on ne roule qu'au jour et à l'heure choisis dans l'administration, une fois.
+// The cron fires every 15 minutes: only run once, on the day and at the time chosen in the admin page.
 if (!$dry && !in_array('--force', $argv, true)) {
     $due = (int)date('w') === (int)conf('saq_jour') && date('H:i') >= (string)conf('saq_heure');
     if (!$due || setting('saq_last_day') === date('Y-m-d')) exit;
     setting('saq_last_day', date('Y-m-d'));
 }
-/** Requête d'écriture, sautée en mode --dry. */
+/** Write query, skipped in --dry mode. */
 function w(string $sql, array $args = []): void { global $dry; if (!$dry) q($sql, $args); }
 function notify(string $t, string $b, string $u): void { global $dry; if ($dry) echo "[push] $t : $b\n"; else push_all($t, $b, $u); }
 
@@ -38,7 +39,7 @@ foreach ($rows as $b) {
         }
         w('UPDATE bottles SET saq_price = ?, saq_dispo = ?, saq_checked_at = NOW(), image = ? WHERE id = ?', [$p['saq_price'], $p['saq_dispo'], $img, $b['id']]);
         $was = q('SELECT MAX(price) FROM price_history WHERE saq_code = ? AND d >= CURDATE() - INTERVAL ' . (int)conf('promo_jours') . ' DAY AND d < CURDATE()', [$b['saq_code']])->fetchColumn();
-        // Dernier prix connu (l'historique ne garde que les changements)
+        // Last known price (the history only keeps changes)
         $last = q('SELECT price FROM price_history WHERE saq_code = ? AND d < CURDATE() ORDER BY d DESC LIMIT 1', [$b['saq_code']])->fetchColumn();
         $last = $last !== null && $last !== false ? (float)$last : null;
         $was = $was !== null && $was !== false ? (float)$was : $last;
@@ -58,18 +59,18 @@ foreach ($rows as $b) {
         $ok++;
     } catch (Throwable $ex) {
         $errors[] = $b['name'];
-        error_log('Tchin cron SAQ, ' . $b['name'] . ' : ' . $ex->getMessage());
+        error_log('Tchin SAQ cron, ' . $b['name'] . ': ' . $ex->getMessage());
     }
     sleep(3);
 }
 w('INSERT INTO value_history SELECT CURDATE(), SUM((qty - 1 + COALESCE(level, 100) / 100) * COALESCE(saq_price, price_paid, 0)), SUM(qty * COALESCE(price_paid, saq_price, 0)) FROM bottles WHERE qty > 0 ON DUPLICATE KEY UPDATE saq_value = VALUES(saq_value), paid_value = VALUES(paid_value)');
 if (!$dry) setting('saq_last_run', json_encode(['at' => date('Y-m-d H:i'), 'ok' => $ok, 'promos' => $promoSent, 'total' => count($rows), 'changes' => $changes, 'errors' => $errors], JSON_UNESCAPED_UNICODE));
-// Alerte si la SAQ ne répond plus pour une bonne partie des bouteilles
+// Alert when the SAQ stops answering for a large share of the bottles
 if (conf('notif_alerte') && count($errors) > 0 && count($errors) >= ceil(count($rows) * (int)conf('alerte_pct') / 100)) {
     notify('⚠️ Tchin', count($errors) . ' bouteilles sans réponse de la SAQ. Le site a peut-être changé.', '/admin');
 }
 
-// Lexie propose un cocktail avec la plus vieille bouteille oubliée
+// Lexie suggests a cocktail with the oldest forgotten bottle
 try {
     $o = conf('notif_lexie') ? q('SELECT id, name FROM bottles WHERE qty > 0 AND last_moved_at < NOW() - INTERVAL ' . (int)conf('oubliee_mois') . ' MONTH ORDER BY last_moved_at LIMIT 1')->fetch() : null;
     if ($o) {
@@ -78,7 +79,7 @@ try {
         if ($c) notify('🍸 ' . lexie_name() . ' propose', $c . ' avec ta ' . $o['name'], '/cocktails');
     }
 } catch (Throwable $ex) {
-    error_log('Tchin cron Lexie : ' . $ex->getMessage());
+    error_log('Tchin Lexie cron: ' . $ex->getMessage());
 }
 
 echo date('c') . ($dry ? ' [essai]' : '') . " SAQ : $ok / " . count($rows) . ', ' . count($changes) . ' changement(s)' . PHP_EOL;

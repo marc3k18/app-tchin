@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-// Notifications Web Push (RFC 8030, 8291, 8292), sans librairie externe.
+// Web Push notifications (RFC 8030, 8291, 8292), without any external library.
 
 const PUSH_HOSTS = '~^(fcm\.googleapis\.com|[a-z0-9.-]+\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com|web\.push\.apple\.com)$~';
 
@@ -31,9 +31,9 @@ function vapid_public(): string
 function wp_jwt(string $aud): string
 {
     vapid_public();
-    $data = b64u_enc('{"typ":"JWT","alg":"ES256"}') . '.' . b64u_enc(json_encode(['aud' => $aud, 'exp' => time() + 12 * 3600, 'sub' => 'https://tchin.kaifi.ca']));
+    $data = b64u_enc('{"typ":"JWT","alg":"ES256"}') . '.' . b64u_enc(json_encode(['aud' => $aud, 'exp' => time() + 12 * 3600, 'sub' => app_url()]));
     openssl_sign($data, $der, openssl_pkey_get_private(setting('vapid_priv')), OPENSSL_ALGO_SHA256);
-    // DER -> r||s brut
+    // DER -> raw r||s
     $o = 3; $sig = '';
     for ($i = 0; $i < 2; $i++) {
         $len = ord($der[$o]); $v = substr($der, $o + 1, $len); $o += $len + 2;
@@ -54,7 +54,7 @@ function wp_encrypt(string $payload, string $uaPub, string $auth): string
     return $salt . pack('N', 4096) . chr(65) . $asPub . $ct . $tag;
 }
 
-/** Envoie à un abonnement. Retourne le code HTTP. */
+/** Sends to one subscription. Returns the HTTP status code. */
 function push_one(array $s, array $msg): int
 {
     try {
@@ -75,12 +75,12 @@ function push_one(array $s, array $msg): int
         if ($code === 404 || $code === 410) q('DELETE FROM push_subs WHERE id = ?', [$s['id']]);
         return $code;
     } catch (Throwable $ex) {
-        error_log('Tchin push : ' . $ex->getMessage());
+        error_log('Tchin push: ' . $ex->getMessage());
         return 0;
     }
 }
 
-/** Envoie à tous les appareils abonnés. Retourne le nombre de réussites. */
+/** Sends to every subscribed device. Returns the number of successes. */
 function push_all(string $title, string $body, string $url = '/'): int
 {
     $n = 0;
@@ -91,7 +91,7 @@ function push_all(string $title, string $body, string $url = '/'): int
     return $n;
 }
 
-/** Envoie aux appareils d'un seul usager. */
+/** Sends to the devices of a single user. */
 function push_user(int $uid, string $title, string $body, string $url = '/'): int
 {
     $n = 0;

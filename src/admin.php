@@ -7,12 +7,12 @@ $sub = substr($path, strlen('/admin'));
 
 /* ----- Actions ----- */
 if ($post) {
-    require_recent_auth('/admin');   // toute action d'administration exige une authentification récente
+    require_recent_auth('/admin');   // every admin action requires a recent authentication
     switch ($sub) {
         case '/gemini':
             $key = trim((string)($_POST['gemini_key'] ?? ''));
             if ($key !== '') setting('gemini_key', mb_substr($key, 0, 200));
-            setting('gemini_model', preg_replace('~[^a-z0-9.\-]~', '', strtolower((string)($_POST['gemini_model'] ?? ''))) ?: GEMINI_MODELE_DEFAUT);
+            setting('gemini_model', preg_replace('~[^a-z0-9.\-]~', '', strtolower((string)($_POST['gemini_model'] ?? ''))) ?: GEMINI_DEFAULT_MODEL);
             flash('Réglages Gemini enregistrés.');
             redirect('/admin');
         case '/gemini/test':
@@ -70,15 +70,15 @@ if ($post) {
             redirect('/admin');
         }
         $up = $_FILES['image'] ?? null;
-        $maxMo = (int)conf('photo_max_mo');
-        if (!$up || ($up['error'] ?? 1) !== UPLOAD_ERR_OK || $up['size'] > $maxMo * 1048576) { flash("Aucune image reçue ($maxMo Mo maximum)."); redirect('/admin'); }
+        $maxMb = (int)conf('photo_max_mo');
+        if (!$up || ($up['error'] ?? 1) !== UPLOAD_ERR_OK || $up['size'] > $maxMb * 1048576) { flash("Aucune image reçue ($maxMb Mo maximum)."); redirect('/admin'); }
         $info = @getimagesize($up['tmp_name']);
         $ext = [IMAGETYPE_GIF => 'gif', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_WEBP => 'webp'][$info[2] ?? 0] ?? null;
         if (!$ext) { flash('Format non accepté. Utilise un GIF, JPEG, PNG ou WebP.'); redirect('/admin'); }
         if ($info[0] * $info[1] > 12_000_000) { flash('Image trop grande (12 mégapixels maximum).'); redirect('/admin'); }
         $name = 'barmaide.' . $ext;
         if ($ext === 'gif') {
-            move_uploaded_file($up['tmp_name'], APP_ROOT . '/storage/' . $name);   // garde l'animation
+            move_uploaded_file($up['tmp_name'], APP_ROOT . '/storage/' . $name);   // keeps the animation
         } else {
             $src = imagecreatefromstring((string)file_get_contents($up['tmp_name']));
             $s = min(imagesx($src), imagesy($src));
@@ -125,7 +125,7 @@ $stats = q('SELECT COUNT(*) n, MAX(saq_checked_at) last FROM bottles WHERE saq_c
 
 $h = '<h1>Administration</h1>';
 
-// Usagers
+// Users
 $h .= '<section class="card"><h2>Usagers <span class="muted small">' . count($users) . ' sur ' . MAX_USERS . '</span></h2><table class="adm users">';
 foreach ($users as $u) {
     $h .= '<tr><td><b>' . e($u['username']) . '</b>' . ($u['is_admin'] ? ' <span class="tag bar">admin</span>' : '') . '<div class="muted small">depuis ' . e(substr($u['created_at'], 0, 10)) . ' · ' . (int)$u['cles'] . ' clé(s) d\'accès' . ($u['password_disabled'] ? ' · mot de passe désactivé' : '') . '</div></td><td class="acts">'
@@ -145,7 +145,7 @@ if (count($users) < MAX_USERS) {
 }
 $h .= '</section>';
 
-// Barmaide
+// Bartender
 $h .= '<section class="card"><h2>Barmaide</h2><form method="post" action="/admin/barmaide/nom" class="row">' . csrf_field() . '<label>Son nom<input name="nom" maxlength="30" value="' . e(setting('barmaide_nom') ?: 'Lexie') . '"></label><button class="btn small" style="align-self:end;margin-bottom:10px">Enregistrer</button></form><div class="bm"><img class="bm-av" src="/barmaide-img?v=' . e(setting('barmaide_v') ?: '1') . '" alt="">'
     . '<p class="muted small">Sa photo ou son GIF animé, affiché en rond dans la page Barmaide. GIF, JPEG, PNG ou WebP, ' . (int)conf('photo_max_mo') . ' Mo maximum.</p></div>'
     . '<form method="post" action="/admin/barmaide" enctype="multipart/form-data">' . csrf_field()
@@ -157,7 +157,7 @@ $h .= '<section class="card"><h2>Barmaide</h2><form method="post" action="/admin
 $h .= '<section class="card"><h2>Gemini</h2><form method="post" action="/admin/gemini">' . csrf_field()
     . '<label>Clé API <span class="muted small">' . ($key ? 'enregistrée, se termine par ' . e(substr($key, -4)) : 'aucune') . '</span>'
     . '<input type="password" name="gemini_key" autocomplete="off" placeholder="Laisser vide pour garder la clé actuelle"></label>'
-    . '<label>Modèle<input name="gemini_model" value="' . e(cfg('gemini_model', 'GEMINI_MODEL', GEMINI_MODELE_DEFAUT)) . '"></label>'
+    . '<label>Modèle<input name="gemini_model" value="' . e(cfg('gemini_model', 'GEMINI_MODEL', GEMINI_DEFAULT_MODEL)) . '"></label>'
     . '<button class="btn">Enregistrer</button></form>'
     . '<form method="post" action="/admin/gemini/test" class="spaced">' . csrf_field() . '<button class="btn small ghost">Tester Gemini</button></form></section>';
 
@@ -182,18 +182,18 @@ if (is_array($run)) {
 }
 $h .= '<p><a href="/cocktails">Modifier la liste de la cuisine</a></p></section>';
 
-// Journal
+// Login log
 $h .= '<section class="card"><h2>Journal des connexions</h2><p class="muted small">Blocage après ' . MAX_ATTEMPTS . ' échecs en ' . LOCK_MINUTES . ' minutes.</p><table class="adm log">';
 foreach ($log as $l) {
     $h .= '<tr><td>' . e(substr($l['at'], 5, 11)) . '</td><td>' . e($l['username']) . '</td><td>' . e($l['ip']) . '</td><td>' . ($l['ok'] ? '<span class="tag bar">ok</span>' : '<span class="tag miss">échec</span>') . '</td></tr>';
 }
 $h .= '</table>' . ($log ? '<form method="post" action="/admin/journal/vider" data-confirm="Vider le journal?">' . csrf_field() . '<button class="btn small ghost">Vider le journal</button></form>' : '') . '</section>';
 
-$h .= '<h2 class="group">' . icon('reglages') . ' Réglages</h2><p class="muted small">Touche un groupe pour l\'ouvrir. Le ? à côté de chaque réglage explique à quoi il sert. Un ● veut dire que la valeur a été modifiée.</p>';
+$h .= '<h2 class="group">' . icon('settings') . ' Réglages</h2><p class="muted small">Touche un groupe pour l\'ouvrir. Le ? à côté de chaque réglage explique à quoi il sert. Un ● veut dire que la valeur a été modifiée.</p>';
 foreach (array_keys(conf_defs()) as $g) $h .= conf_form($g);
 
 $h .= '<section class="card"><h2>Système</h2><p class="muted small">Tchin v' . APP_VERSION . ' · PHP ' . PHP_VERSION . ' · MariaDB ' . e(db()->query('SELECT VERSION()')->fetchColumn()) . '</p>'
-    . '<p><a class="btn small ghost" href="/export">' . icon('telecharger', 16) . ' Exporter les données (JSON)</a></p>'
+    . '<p><a class="btn small ghost" href="/export">' . icon('download', 16) . ' Exporter les données (JSON)</a></p>'
     . '<form method="post" action="/admin/import" enctype="multipart/form-data" data-confirm="Importer ce fichier? Les bouteilles existantes seront mises à jour.">' . csrf_field()
     . '<label>Importer des bouteilles et des cocktails (fichier JSON de Tchin)<input type="file" name="fichier" accept="application/json,.json" required></label><button class="btn small ghost">Importer</button></form>'
     . '<p class="muted small">L\'import reprend les bouteilles, les cocktails et l\'historique des prix. Il ne reprend pas les mouvements, les statistiques, les réglages ni les photos. La vraie sauvegarde est celle du serveur.</p></section>';
