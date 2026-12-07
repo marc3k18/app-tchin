@@ -1,9 +1,10 @@
 <?php
 declare(strict_types=1);
 
-/* Réglages modifiables dans l'administration.
- * Chaque réglage : type, défaut, libellé, aide (la bulle ?), et bornes au besoin.
- * Types : int, float, bool, text, textarea, time, jour. */
+/* Settings editable in the admin page.
+ * Each setting: type, default, label, help (the "?" bubble), and bounds when needed.
+ * Types: int, float, bool, text, textarea, time, jour (day of the week).
+ * Keys and labels are stored/displayed as-is: keys are persisted in the settings table, labels are French UI text. */
 
 function conf_defs(): array
 {
@@ -27,7 +28,7 @@ function conf_defs(): array
 
     return $d = [
         'lexie' => ['Lexie : personnalité', [
-            'lexie_instructions' => ['textarea', (string)@file_get_contents(__DIR__ . '/lexie_defaut.txt'), 'Ses instructions',
+            'lexie_instructions' => ['textarea', (string)@file_get_contents(__DIR__ . '/lexie_default.txt'), 'Ses instructions',
                 'Tout ce que Lexie sait sur son rôle, son ton et ses règles. Gemini lit ce texte avant chaque réponse. Mots remplacés automatiquement : {NOM} (son nom), {USAGER} (ton prénom), {MOMENT} (jour, heure et ambiance), {QUAND} (ce matin, ce midi, ce soir…), {VEDETTE} (bouteilles pigées au hasard), {DONNEES} (ton bar, ton frigo, tes goûts). Garde {DONNEES}, sinon elle ne connaît plus ton bar.', ['rows' => 18, 'reset' => true]],
             'lexie_accueil' => ['text', 'Salut {USAGER}, c\'est {NOM}. Qu\'est-ce que je te prépare {QUAND}?', 'Accueil',
                 'La phrase dans sa bulle quand tu ouvres la page Barmaide. {USAGER} devient ton prénom, {NOM} son nom, {QUAND} le moment de la journée (ce matin, ce midi, cet après-midi, ce soir, cette nuit), selon les heures de « Moments de la journée ».'],
@@ -103,7 +104,7 @@ function conf_defs(): array
     ];
 }
 
-/** Valeur d'un réglage (enregistrée, sinon par défaut), déjà convertie au bon type. */
+/** Value of a setting (saved, otherwise default), already cast to the right type. */
 function conf(string $k): mixed
 {
     static $all = null;
@@ -118,10 +119,10 @@ function conf(string $k): mixed
         if ($v === null || ($v === '' && $type !== 'text')) return $def;
         return match ($type) { 'int', 'jour' => (int)$v, 'float' => (float)$v, 'bool' => $v === '1', default => $v };
     }
-    throw new LogicException("Réglage inconnu : $k");
+    throw new LogicException("Unknown setting: $k");
 }
 
-/** Enregistre les réglages d'un groupe à partir d'un formulaire. Retourne le nombre de valeurs changées. */
+/** Saves a group's settings from a form. Returns the number of changed values. */
 function conf_save(string $group, array $post): int
 {
     $items = conf_defs()[$group][1] ?? [];
@@ -146,13 +147,13 @@ function conf_save(string $group, array $post): int
     return $n;
 }
 
-/** Remplace {NOM}, {USAGER}, etc. dans un texte de réglage. */
+/** Replaces {NOM}, {USAGER}, etc. in a setting's text. */
 function conf_fill(string $txt, array $vars): string
 {
     return strtr($txt, array_combine(array_map(fn($k) => '{' . $k . '}', array_keys($vars)), array_values($vars)));
 }
 
-/** Groupes d'ingrédients du frigo, lus depuis le réglage. */
+/** Fridge ingredient groups, read from the setting. */
 function kitchen_groups(): array
 {
     $g = [];
@@ -165,12 +166,12 @@ function kitchen_groups(): array
     return $g;
 }
 
-/** Formulaire d'administration d'un groupe, avec la bulle ? à côté de chaque réglage. */
+/** Admin form for a group, with the "?" bubble next to each setting. */
 function conf_form(string $group): string
 {
     [$title, $items] = conf_defs()[$group];
-    $ico = ['lexie' => 'barmaide', 'gemini' => 'bulle', 'moments' => 'horloge', 'invites' => 'billet', 'bouteilles' => 'bouteille', 'saq' => 'promo', 'securite' => 'cadenas'][$group] ?? '';
-    $jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+    $ico = ['lexie' => 'bartender', 'gemini' => 'chat', 'moments' => 'clock', 'invites' => 'ticket', 'bouteilles' => 'bottle', 'saq' => 'promo', 'securite' => 'lock'][$group] ?? '';
+    $days = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
     $h = '<details class="card cfg" id="cfg-' . e($group) . '"><summary><span>' . ($ico ? icon($ico) . ' ' : '') . e($title) . '</span></summary><form method="post" action="/admin/reglages/' . e($group) . '">' . csrf_field();
     foreach ($items as $k => $d) {
         [$type, $def, $label, $help] = $d;
@@ -182,7 +183,7 @@ function conf_form(string $group): string
         $h .= match ($type) {
             'bool' => '<label class="onlystock"><input type="checkbox" id="c-' . $k . '" name="' . $k . '"' . ($v ? ' checked' : '') . '><span></span></label>',
             'textarea' => '<textarea id="c-' . $k . '" name="' . $k . '" rows="' . (int)($o['rows'] ?? 4) . '">' . e($v) . '</textarea>',
-            'jour' => '<select id="c-' . $k . '" name="' . $k . '">' . implode('', array_map(fn($i) => '<option value="' . $i . '"' . ($i === $v ? ' selected' : '') . '>' . $jours[$i] . '</option>', range(0, 6))) . '</select>',
+            'jour' => '<select id="c-' . $k . '" name="' . $k . '">' . implode('', array_map(fn($i) => '<option value="' . $i . '"' . ($i === $v ? ' selected' : '') . '>' . $days[$i] . '</option>', range(0, 6))) . '</select>',
             'time' => '<input type="time" id="c-' . $k . '" name="' . $k . '" value="' . e($v) . '">',
             'int', 'float' => '<input type="number" id="c-' . $k . '" name="' . $k . '" value="' . e($v) . '"' . (isset($o['min']) ? ' min="' . $o['min'] . '"' : '') . (isset($o['max']) ? ' max="' . $o['max'] . '"' : '') . ' step="' . ($o['step'] ?? ($type === 'float' ? '0.01' : '1')) . '" inputmode="decimal">',
             default => '<input id="c-' . $k . '" name="' . $k . '" value="' . e($v) . '">',

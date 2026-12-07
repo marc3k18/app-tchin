@@ -1,11 +1,11 @@
 <?php
 declare(strict_types=1);
 
-/* Routes : connexion, clés d'accès à la connexion, déconnexion, journal des changements, lien invité. Avant le contrôle de connexion.
- * Incluses par public/index.php, dans sa portée : $path, $post (et après la connexion : $uid, $guest).
- * Chaque bloc ne répond qu'à ses propres chemins et se termine par une sortie (page, redirection, JSON). */
+/* Routes: login, passkey login, logout, changelog, guest link. Served before the login check.
+ * Included by public/index.php, inside its scope: $path, $post (and after the login check: $uid, $guest).
+ * Each block only answers its own paths and ends with an exit (page, redirect, JSON). */
 
-/* ================= Connexion ================= */
+/* ================= Login ================= */
 if ($path === '/login') {
     if (user()) redirect('/');
     $err = '';
@@ -36,7 +36,7 @@ if ($path === '/login') {
     page('Connexion', '<section class="card narrow center"><div class="brandbox">' . logo_full() . '</div>'
         . ($err ? '<div class="alert warn">' . e($err) . '</div>' : '')
         . '<meta name="csrf" content="' . csrf() . '">'
-        . '<button type="button" class="btn passkey" id="pk-login" hidden>' . icon('cle', 18) . ' Entrer avec une clé d\'accès</button>'
+        . '<button type="button" class="btn passkey" id="pk-login" hidden>' . icon('key', 18) . ' Entrer avec une clé d\'accès</button>'
         . '<div class="alert warn" id="pk-err" hidden></div><p class="or" id="pk-or" hidden>ou avec ton mot de passe</p>'
         . '<form method="post" action="/login">' . csrf_field()
         . '<label>Nom d\'usager<input name="username" autocomplete="username" required></label>'
@@ -68,7 +68,7 @@ if ($path === '/logout' && $post) {
     redirect('/login');
 }
 
-/* ---------- Journal des changements ---------- */
+/* ---------- Changelog ---------- */
 if ($path === '/changelog') {
     require_login();
     $h = '<h1>Journal des changements</h1>';
@@ -80,7 +80,7 @@ if ($path === '/changelog') {
     page('Changements', $h);
 }
 
-/* ================= Lien invité ================= */
+/* ================= Guest link ================= */
 if (preg_match('~^/invite/([a-f0-9]{32})$~', $path, $m)) {
     $gid = q('SELECT id FROM users WHERE guest_token = ? AND guest_until > NOW()', [$m[1]])->fetchColumn();
     if (!$gid) { http_response_code(404); page('Lien expiré', '<p class="empty">Ce lien invité n\'est plus valide.</p>'); }

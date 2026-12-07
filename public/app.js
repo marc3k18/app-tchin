@@ -1,4 +1,4 @@
-// ---------- Fenêtre de confirmation aux couleurs de Tchin ----------
+// ---------- Confirmation dialog in Tchin's colours ----------
 window.tchinConfirm = (msg, ok = 'Oui') => new Promise((resolve) => {
   const d = document.createElement('dialog');
   d.className = 'confirm';
@@ -13,10 +13,10 @@ window.tchinConfirm = (msg, ok = 'Oui') => new Promise((resolve) => {
   d.querySelector('[data-r="1"]').focus();
 });
 
-/** Change la quantité d'une bouteille et retourne la nouvelle quantité. */
+/** Changes a bottle's quantity and returns the new quantity. */
 window.tchinGauge = (l) => { const g = document.querySelector('.btl i'); if (g) g.style.height = (l || 100) + '%'; };
 
-/** Erreur lisible à partir d'une réponse refusée (message du serveur, et s'il faut recharger la page). */
+/** Readable error from a rejected response (server message, and whether the page must be reloaded). */
 window.tchinErreur = async (r) => {
   const j = await r.json().catch(() => ({}));
   const e = new Error(j.error || 'Ça n\'a pas marché. Réessaie.');
@@ -24,7 +24,7 @@ window.tchinErreur = async (r) => {
   return e;
 };
 
-/** POST JSON avec le jeton de sécurité. Retourne la réponse JSON, ou lance une erreur lisible. */
+/** JSON POST with the CSRF token. Returns the JSON response, or throws a readable error. */
 window.tchinPost = async (url, data) => {
   const csrf = document.querySelector('meta[name="csrf"]')?.content || '';
   const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': csrf }, body: JSON.stringify(data || {}) });
@@ -39,7 +39,7 @@ window.tchinQty = async (id, d) => {
   return (await r.json()).qty;
 };
 
-/** Petit bandeau en bas de l'écran quand une action n'a pas marché. */
+/** Small banner at the bottom of the screen when an action failed. */
 window.tchinOups = (e) => {
   const tech = !e || !e.message || e instanceof TypeError || e instanceof SyntaxError;
   document.querySelector('.oups')?.remove();
@@ -61,16 +61,16 @@ window.tchinOups = (e) => {
 (() => {
   const csrf = () => document.querySelector('meta[name="csrf"]')?.content || '';
 
-  // Boutons + et − (fiche), avec confirmation
+  // + and − buttons (bottle page), with confirmation
   document.addEventListener('click', async (ev) => {
     const btn = ev.target.closest('.qty button');
     if (!btn) return;
     const box = btn.closest('.qty');
     const out = box.querySelector('b');
-    const n = Number(out.textContent), nom = box.dataset.name || 'cette bouteille';
+    const n = Number(out.textContent), name = box.dataset.name || 'cette bouteille';
     const plus = btn.dataset.d === '1';
     if (!plus && n <= 0) return;
-    const ok = await tchinConfirm(plus ? `Ajouter une bouteille de ${nom}? Il y en aura ${n + 1}.` : `Enlever une bouteille de ${nom}? Il en restera ${n - 1}.`, plus ? 'Ajouter' : 'Enlever');
+    const ok = await tchinConfirm(plus ? `Ajouter une bouteille de ${name}? Il y en aura ${n + 1}.` : `Enlever une bouteille de ${name}? Il en restera ${n - 1}.`, plus ? 'Ajouter' : 'Enlever');
     if (!ok) return;
     btn.disabled = true;
     try {
@@ -80,7 +80,7 @@ window.tchinOups = (e) => {
     } catch (e) { tchinOups(e); } finally { btn.disabled = false; }
   });
 
-  // Confirmations : la même fenêtre aux couleurs de Tchin partout. f.submit() ne relance pas l'événement submit.
+  // Confirmations: the same Tchin-styled dialog everywhere. f.submit() does not fire the submit event again.
   document.addEventListener('submit', async (ev) => {
     const f = ev.target;
     if (!f.dataset.confirm) return;
@@ -91,7 +91,7 @@ window.tchinOups = (e) => {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 })();
 
-// ---------- Clés d'accès (WebAuthn) ----------
+// ---------- Passkeys (WebAuthn) ----------
 (() => {
   const csrf = () => document.querySelector('meta[name="csrf"]')?.content || '';
   const toBuf = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')), (c) => c.charCodeAt(0)).buffer;
@@ -99,7 +99,7 @@ window.tchinOups = (e) => {
   const post = async (url, data) => {
     const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': csrf() }, body: JSON.stringify(data || {}) });
     const j = await r.json().catch(() => ({}));
-    // Action sensible et connexion trop vieille : on va confirmer que c'est bien lui
+    // Sensitive action and login too old: go re-confirm the user's identity
     if (r.status === 403 && j.reconfirmer) { location.href = j.reconfirmer; await new Promise(() => {}); }
     if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status);
     return j;
@@ -181,7 +181,7 @@ window.tchinOups = (e) => {
   }
 })();
 
-// ---------- Scanner de code-barres (lecteur intégré de Chrome) ----------
+// ---------- Barcode scanner (Chrome's built-in BarcodeDetector) ----------
 (() => {
   const root = document.getElementById('scanner');
   if (!root) return;
@@ -202,7 +202,7 @@ window.tchinOups = (e) => {
 
   const stop = () => {
     clearInterval(timer); timer = null; stream?.getTracks().forEach((t) => t.stop()); stream = null;
-    // Caméra fermée (bouton, scan réussi, onglet caché) : seul « Ouvrir la caméra » reste visible
+    // Camera closed (button, successful scan, hidden tab): only "Ouvrir la caméra" stays visible
     const g = (id) => document.getElementById(id);
     if (g('sc-stop')) g('sc-stop').hidden = true;
     if (g('sc-cam')) g('sc-cam').hidden = true;
@@ -251,7 +251,7 @@ window.tchinOups = (e) => {
         try { const codes = await detector.detect(video); if (codes.length) lookup(codes[0].rawValue); } catch (_) {}
       }, 250);
     } catch (e) {
-      status.textContent = e.name === 'NotAllowedError' ? 'Accès à la caméra refusé. Autorise la caméra pour tchin.kaifi.ca dans Chrome.' : 'Caméra indisponible : ' + e.message;
+      status.textContent = e.name === 'NotAllowedError' ? 'Accès à la caméra refusé. Autorise la caméra pour ' + location.host + ' dans Chrome.' : 'Caméra indisponible : ' + e.message;
     }
   };
 
@@ -282,20 +282,20 @@ window.tchinOups = (e) => {
   if (root.dataset.auto === '1') open();
 })();
 
-// ---------- Boutons de suggestion de Lexie : fondu à droite tant qu'il en reste à voir ----------
+// ---------- Lexie's suggestion chips: fade on the right while more remain to scroll ----------
 (() => {
   const c = document.getElementById('chips');
   if (!c) return;
-  const maj = () => {
+  const update = () => {
     c.classList.toggle('deborde', c.scrollWidth > c.clientWidth + 4);
     c.classList.toggle('fin', c.scrollLeft + c.clientWidth >= c.scrollWidth - 4);
   };
-  c.addEventListener('scroll', maj, { passive: true });
-  window.addEventListener('resize', maj);
-  maj();
+  c.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update);
+  update();
 })();
 
-// ---------- Pouces ----------
+// ---------- Thumbs up / down ----------
 document.addEventListener('click', async (ev) => {
   const btn = ev.target.closest('.thumbs button');
   if (!btn) return;
@@ -310,12 +310,12 @@ document.addEventListener('click', async (ev) => {
   } catch (e) { tchinOups(e); } finally { btn.disabled = false; }
 });
 
-// Fermer le menu de l'usager en touchant ailleurs
+// Close the user menu when tapping elsewhere
 document.addEventListener('click', (ev) => {
   document.querySelectorAll('details.usermenu[open]').forEach((d) => { if (!d.contains(ev.target)) d.removeAttribute('open'); });
 });
 
-// ---------- Installer l'application ----------
+// ---------- Install the app (PWA) ----------
 (() => {
   let deferred = null;
   const btn = () => document.getElementById('inst-btn');
@@ -339,7 +339,7 @@ document.addEventListener('click', (ev) => {
   });
 })();
 
-// ---------- Chat avec Lexie ----------
+// ---------- Chat with Lexie ----------
 (() => {
   const form = document.getElementById('composer');
   if (!form) return;
@@ -378,7 +378,7 @@ document.addEventListener('click', (ev) => {
   document.getElementById('chips')?.addEventListener('click', (ev) => { const b = ev.target.closest('[data-say]'); if (b) send(b.dataset.say); });
 })();
 
-// ---------- Historique des prix ----------
+// ---------- Price history ----------
 document.addEventListener('click', async (ev) => {
   const btn = ev.target.closest('.pricebtn');
   if (!btn) return;
@@ -409,7 +409,7 @@ document.addEventListener('click', async (ev) => {
       const ds = pts.map((p) => p.d).concat(j.paid.map((p) => p.d)).map((d) => new Date(d).getTime());
       let t0 = Math.min(...ds), t1 = Math.max(...ds); if (t1 === t0) { t0 -= 864e5 * 7; t1 += 864e5 * 7; }
       let lo = Math.min(...all), hi = Math.max(...all);
-      // Plage minimale : 5 % du prix moyen (au moins 2 $), centrée. Un prix stable donne une ligne presque plate.
+      // Minimum range: 5 % of the mean price (at least $2), centred. A stable price draws an almost flat line.
       const span = Math.max(all.reduce((a, b) => a + b, 0) / all.length * 0.05, 2);
       if (hi - lo < span) { const mid = (hi + lo) / 2; lo = mid - span / 2; hi = mid + span / 2; }
       const pad = (hi - lo) * 0.15; lo = Math.max(0, lo - pad); hi += pad;
@@ -473,7 +473,7 @@ document.addEventListener('click', async (ev) => {
   });
   refresh().catch(() => {});
 })();
-// ---------- Niveau de la bouteille ouverte ----------
+// ---------- Level of the opened bottle ----------
 document.addEventListener('click', async (ev) => {
   const btn = ev.target.closest('.level button');
   if (!btn) return;
@@ -481,9 +481,9 @@ document.addEventListener('click', async (ev) => {
   if (btn.dataset.l === 'vide') {
     const q = document.querySelector('.fx-dock .qty');
     const out = q?.querySelector('b');
-    const n = Number(out?.textContent || 0), nom = q?.dataset.name || 'cette bouteille';
+    const n = Number(out?.textContent || 0), name = q?.dataset.name || 'cette bouteille';
     if (n <= 0) return;
-    if (!(await tchinConfirm(`Bouteille de ${nom} finie? Il en restera ${n - 1}.`, 'Finie'))) return;
+    if (!(await tchinConfirm(`Bouteille de ${name} finie? Il en restera ${n - 1}.`, 'Finie'))) return;
     try {
       const left = await tchinQty(box.dataset.id, -1);
       if (out) out.textContent = left;
@@ -501,7 +501,7 @@ document.addEventListener('click', async (ev) => {
     tchinGauge(l);
   } catch (e) { tchinOups(e); }
 });
-// ---------- Photo en gros plan (zoom géré ici, la page ne zoome jamais) ----------
+// ---------- Full-screen photo (zoom handled here, the page itself never zooms) ----------
 (() => {
   let dlg, img, sc = 1, tx = 0, ty = 0, pts = new Map(), start = null, moved = false, lastTap = 0;
   const apply = () => { img.style.transform = `translate(${tx}px, ${ty}px) scale(${sc})`; };
@@ -559,7 +559,7 @@ document.addEventListener('click', async (ev) => {
     reset(); dlg.showModal();
   });
 })();
-// ---------- Copier (lien invité) ----------
+// ---------- Copy (guest link) ----------
 document.addEventListener('click', async (ev) => {
   const b = ev.target.closest('[data-copy]');
   if (!b) return;
@@ -567,12 +567,12 @@ document.addEventListener('click', async (ev) => {
   try { await navigator.clipboard.writeText(el.value); b.textContent = 'Copié!'; } catch (_) { el.select(); }
 });
 
-// ---------- Partager un cocktail en image ----------
+// ---------- Share a cocktail as an image ----------
 document.addEventListener('click', async (ev) => {
   const btn = ev.target.closest('.cocktail .share');
   if (!btn) return;
   const card = btn.closest('.cocktail');
-  const nom = card.querySelector('h3')?.textContent || 'Cocktail';
+  const title = card.querySelector('h3')?.textContent || 'Cocktail';
   const ing = [...card.querySelectorAll('.ing li')].map((li) => li.textContent.replace(/\s+(bar|à acheter)\s*$/, '').trim());
   const steps = [...card.querySelectorAll('.steps li')].map((li) => li.textContent.trim());
   const W = 1080, H = 1350, P = 80;
@@ -589,22 +589,22 @@ document.addEventListener('click', async (ev) => {
     if (line) { x.fillText(line, P, y); y += lh; }
     return y;
   };
-  let y = wrap(nom, P + 70, 'bold 72px system-ui, sans-serif', '#c4b5fd', 84) + 30;
+  let y = wrap(title, P + 70, 'bold 72px system-ui, sans-serif', '#c4b5fd', 84) + 30;
   y = wrap('Ingrédients', y, 'bold 40px system-ui, sans-serif', '#a78bfa', 52);
   for (const i of ing) { if (y > H - 260) break; y = wrap('• ' + i, y, '36px system-ui, sans-serif', '#f3eef8', 48); }
   y = wrap('Préparation', y + 24, 'bold 40px system-ui, sans-serif', '#a78bfa', 52);
   steps.forEach((s, k) => { if (y < H - 180) y = wrap((k + 1) + '. ' + s, y, '34px system-ui, sans-serif', '#f3eef8', 46); });
   x.font = 'bold 44px system-ui, sans-serif'; x.fillStyle = '#c4b5fd'; x.fillText('🥂 Tchin', P, H - P);
   const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
-  const file = new File([blob], nom.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase() + '.png', { type: 'image/png' });
+  const file = new File([blob], title.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase() + '.png', { type: 'image/png' });
   try {
-    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: nom }); return; }
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title }); return; }
   } catch (e) { if (e.name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 });
 
-// ---------- Recherche globale (en haut) ----------
+// ---------- Global search (top bar) ----------
 (() => {
   const btn = document.getElementById('gs-btn'), box = document.getElementById('gs');
   if (!btn || !box) return;
@@ -644,7 +644,7 @@ document.addEventListener('click', async (ev) => {
   inp.addEventListener('keydown', (e) => { if (e.key === 'Escape') { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); } });
 })();
 
-// ---------- Note sur 5 dans la fiche ----------
+// ---------- Rating out of 5 on the bottle page ----------
 document.addEventListener('click', async (ev) => {
   const btn = ev.target.closest('.rate-stars button');
   if (!btn) return;
@@ -655,7 +655,7 @@ document.addEventListener('click', async (ev) => {
   } catch (e) { tchinOups(e); }
 });
 
-// ---------- Arômes de dégustation ----------
+// ---------- Tasting aromas ----------
 document.addEventListener('click', async (ev) => {
   const btn = ev.target.closest('.aromas button');
   if (!btn) return;
@@ -667,7 +667,7 @@ document.addEventListener('click', async (ev) => {
 });
 document.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('.fx-card.pricebtn')) { ev.preventDefault(); ev.target.click(); } });
 
-// ---------- Lexie : seulement ce que j'ai (mémorisé sur l'appareil) ----------
+// ---------- Lexie: "only what I have" toggle (remembered on the device) ----------
 (() => {
   const cb = document.getElementById('only-stock');
   if (!cb) return;
@@ -675,7 +675,7 @@ document.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key
   cb.addEventListener('change', () => { try { localStorage.setItem('tchin-only-stock', cb.checked ? '1' : '0'); } catch (_) {} });
 })();
 
-// ---------- Cuisine : j'ai / j'ai pas ----------
+// ---------- Kitchen: have / don't have ----------
 (() => {
   const box = document.querySelector('.kitchen');
   if (!box) return;
@@ -708,7 +708,7 @@ document.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key
   });
 })();
 
-// ---------- Lexie parle (voix du téléphone) ----------
+// ---------- Lexie speaks (the phone's text-to-speech voice) ----------
 (() => {
   if (!document.getElementById('chat') || !('speechSynthesis' in window)) return;
   const synth = window.speechSynthesis;
@@ -756,7 +756,7 @@ document.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key
   window.addEventListener('pagehide', () => synth.cancel());
 })();
 
-// ---------- Bulles d'aide (?) de l'administration ----------
+// ---------- Admin help bubbles (?) ----------
 document.addEventListener('click', (ev) => {
   const t = ev.target.closest('.tip');
   document.querySelectorAll('.tip-pop').forEach((p) => { if (!t || p.previousElementSibling !== t) p.remove(); });

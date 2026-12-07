@@ -1,11 +1,11 @@
 <?php
 declare(strict_types=1);
 
-/* Routes : fichiers publics de la PWA (manifeste, photos SAQ), servis avant la session.
- * Incluses par public/index.php, dans sa portée : $path, $post (et après la connexion : $uid, $guest).
- * Chaque bloc ne répond qu'à ses propres chemins et se termine par une sortie (page, redirection, JSON). */
+/* Routes: public PWA files (manifest, SAQ photos), served before the session starts.
+ * Included by public/index.php, inside its scope: $path, $post (and after the login check: $uid, $guest).
+ * Each block only answers its own paths and ends with an exit (page, redirect, JSON). */
 
-/* ================= Fichiers publics de la PWA ================= */
+/* ================= Public PWA files ================= */
 if ($path === '/manifest.webmanifest') {
     header('Content-Type: application/manifest+json');
     header('Cache-Control: public, max-age=86400');
@@ -28,7 +28,7 @@ if ($path === '/manifest.webmanifest') {
     exit;
 }
 
-// Photos de bouteilles publiques (photos SAQ), gardées en cache par Cloudflare
+// Public bottle photos (SAQ photos), cached by Cloudflare
 if (preg_match('~^/p/(\d+)-([a-f0-9]{20})\.jpg$~', $path, $m)) {
     $img = q('SELECT image FROM bottles WHERE id = ?', [(int)$m[1]])->fetchColumn();
     $f = $img ? PHOTO_DIR . '/' . basename((string)$img) : '';

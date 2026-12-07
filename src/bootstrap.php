@@ -1,17 +1,17 @@
 <?php
 declare(strict_types=1);
 
-const APP_ROOT = '/var/www/tchin';
+const APP_ROOT = __DIR__ . '/..';
 const PHOTO_DIR = APP_ROOT . '/storage/photos';
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36';
 
 date_default_timezone_set('America/Toronto');
 
-/* Filet : une exception non attrapée est notée en détail dans le journal du serveur.
- * L'usager voit une page simple (ou du JSON pour les appels JS), sans aucun détail technique. */
+/* Safety net: an uncaught exception is logged in full to the server log.
+ * The user only sees a simple page (or JSON for JS calls), without any technical detail. */
 set_exception_handler(function (Throwable $ex): void {
     error_log('Tchin exception ' . $ex::class . ' : ' . $ex->getMessage() . ' (' . $ex->getFile() . ':' . $ex->getLine() . ")\n" . $ex->getTraceAsString());
-    if (PHP_SAPI === 'cli') { fwrite(STDERR, 'Erreur : ' . $ex->getMessage() . PHP_EOL); exit(255); }
+    if (PHP_SAPI === 'cli') { fwrite(STDERR, 'Error: ' . $ex->getMessage() . PHP_EOL); exit(255); }
     $msg = 'Oups, quelque chose a planté de notre bord. Réessaie dans un instant.';
     $json = str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'json') || str_contains((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'json') || isset($_SERVER['HTTP_X_CSRF']);
     if (!headers_sent()) {
@@ -27,18 +27,28 @@ set_exception_handler(function (Throwable $ex): void {
         . '<p><a class="btn" href="/">Retour au bar</a></p></section></main></body></html>';
 });
 
+/** Value from the environment file (default /etc/tchin/tchin.env, override with the TCHIN_ENV_FILE variable). */
 function env(string $k, ?string $d = null): ?string
 {
     static $e = null;
     if ($e === null) {
         $e = [];
-        foreach (file('/etc/tchin/tchin.env', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $l) {
+        $file = getenv('TCHIN_ENV_FILE') ?: '/etc/tchin/tchin.env';
+        foreach (@file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $l) {
             if ($l === '' || $l[0] === '#' || !str_contains($l, '=')) continue;
             [$a, $b] = explode('=', $l, 2);
             $e[trim($a)] = trim($b);
         }
     }
     return $e[$k] ?? $d;
+}
+
+/** Public base URL of the app, without a trailing slash (APP_URL in the environment file, e.g. https://tchin.example.com). */
+function app_url(): string
+{
+    $u = rtrim((string)env('APP_URL', ''), '/');
+    if ($u === '') throw new LogicException('APP_URL is missing from the environment file.');
+    return $u;
 }
 
 function db(): PDO
@@ -63,7 +73,7 @@ function q(string $sql, array $args = []): PDOStatement
 
 function setting(string $k, ?string $set = null): string
 {
-    static $cache = [];   // une seule lecture par réglage et par requête HTTP
+    static $cache = [];   // one read per setting per HTTP request
     if ($set !== null) {
         q('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [$k, $set]);
         $cache[$k] = $set;
@@ -72,15 +82,15 @@ function setting(string $k, ?string $set = null): string
     return $cache[$k] ??= (string)(q('SELECT v FROM settings WHERE k = ?', [$k])->fetchColumn() ?: '');
 }
 
-/** Texte d'un champ : espaces enlevés, coupé à la longueur de la colonne, null si vide. */
+/** Form field text: trimmed, cut to the column length, null when empty. */
 function clip(mixed $s, int $max): ?string
 {
     $t = trim((string)$s);
     return $t === '' ? null : mb_substr($t, 0, $max);
 }
 
-/** Durée en mois, pour une phrase « depuis plus ... » : d'un an, de 2 ans, d'un mois, de 18 mois. */
-function duree_mois(int $m): string
+/** Duration in months, worded for the French UI phrase « depuis plus ... »: d'un an, de 2 ans, d'un mois, de 18 mois. */
+function months_phrase(int $m): string
 {
     if ($m % 12 === 0) return $m === 12 ? 'd\'un an' : 'de ' . ($m / 12) . ' ans';
     return $m === 1 ? 'd\'un mois' : 'de ' . $m . ' mois';
@@ -91,8 +101,8 @@ function e(mixed $s): string
     return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-/** Prix tapé par l'usager. Accepte la virgule ou le point, les espaces et le signe $ (« 24,95 », « 24.95 $ », « 1 024,95 »).
- * Retourne null si le champ est vide, le prix s'il est valide, false s'il est invalide (négatif, trop grand pour decimal(8,2), lettres...). */
+/** Price typed by the user. Accepts a comma or a dot, spaces and the $ sign ("24,95", "24.95 $", "1 024,95").
+ * Returns null when the field is empty, the price when valid, false when invalid (negative, too large for decimal(8,2), letters...). */
 function parse_price(mixed $s): float|false|null
 {
     $t = trim((string)$s);
@@ -103,7 +113,7 @@ function parse_price(mixed $s): float|false|null
     return (float)$t;
 }
 
-/** Message d'erreur pour un prix invalide. */
+/** Error message for an invalid price. */
 function price_error(mixed $s): string
 {
     return 'Prix payé invalide : « ' . mb_substr(trim((string)$s), 0, 20) . ' ». Écris-le comme 24,95, sans signe moins. Rien n\'a été enregistré.';
@@ -164,7 +174,7 @@ function http_request(string $url, array $opt = []): array
     return ['code' => $code, 'body' => $body === false ? null : $body, 'type' => $type];
 }
 
-/* ---------- Session et sécurité ---------- */
+/* ---------- Session and security ---------- */
 
 function start_session(): void
 {
@@ -192,7 +202,7 @@ function check_csrf(): void
     $t = $_POST['_csrf'] ?? $_SERVER['HTTP_X_CSRF'] ?? '';
     $s = $_SESSION['csrf'] ?? '';
     if (!is_string($t) || $t === '' || $s === '' || !hash_equals($s, $t)) {
-        // Appel fait par le JavaScript : réponse JSON lisible, pour que l'écran puisse proposer de recharger
+        // Call made by the JavaScript: readable JSON response, so the screen can offer to reload
         $js = isset($_SERVER['HTTP_X_CSRF']) || str_contains((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'json');
         if ($js) {
             http_response_code(401);
@@ -210,13 +220,13 @@ function user(): ?array
     static $u = false;
     if ($u === false) {
         $u = empty($_SESSION['uid']) ? null : (q('SELECT id, username, is_admin, session_v, display_name, gender FROM users WHERE id = ?', [$_SESSION['uid']])->fetch() ?: null);
-        // Session périmée : mot de passe ou clés changés depuis la connexion
+        // Stale session: password or passkeys changed since login
         if ($u && (int)($_SESSION['sv'] ?? 1) !== (int)$u['session_v']) $u = null;
     }
     return $u;
 }
 
-/** Invalide toutes les autres sessions de l'usager (la session courante reste valide si c'est lui). */
+/** Invalidates all other sessions of the user (the current session stays valid if it belongs to them). */
 function bump_sessions(int $uid): void
 {
     q('UPDATE users SET session_v = session_v + 1 WHERE id = ?', [$uid]);
@@ -225,7 +235,7 @@ function bump_sessions(int $uid): void
     }
 }
 
-/** Ouvre la session d'un usager après une connexion réussie. */
+/** Opens a user's session after a successful login. */
 function login_as(int $uid): void
 {
     session_regenerate_id(true);
@@ -235,14 +245,14 @@ function login_as(int $uid): void
     unset($_SESSION['guest']);
 }
 
-/** Vrai si l'usager s'est authentifié (connexion ou reconfirmation) il y a moins de « reconfirmer_min » minutes. */
+/** True if the user authenticated (login or re-confirmation) less than "reconfirmer_min" minutes ago. */
 function recent_auth(): bool
 {
     return time() - (int)($_SESSION['auth_at'] ?? 0) <= 60 * (int)conf('reconfirmer_min');
 }
 
-/** Action sensible : exige une authentification récente, sinon envoie vers /confirmer.
- * $back : page où revenir après la confirmation (/compte ou /admin). */
+/** Sensitive action: requires a recent authentication, otherwise redirects to /confirmer.
+ * $back: page to return to after confirmation (/compte or /admin). */
 function require_recent_auth(string $back): void
 {
     if (recent_auth()) return;
@@ -258,7 +268,7 @@ function require_recent_auth(string $back): void
     redirect('/confirmer');
 }
 
-/** Page où revenir après une reconfirmation réussie (seulement /compte ou /admin). */
+/** Page to return to after a successful re-confirmation (only /compte or /admin). */
 function reauth_back(): string
 {
     $b = (string)($_SESSION['reauth_back'] ?? '/compte');
@@ -266,7 +276,7 @@ function reauth_back(): string
     return in_array($b, ['/compte', '/admin'], true) ? $b : '/compte';
 }
 
-/** Compteur horaire par usager. Retourne false si la limite est dépassée. */
+/** Hourly counter per user. Returns false when the limit is exceeded. */
 function quota_ok(int $uid, string $k, int $max): bool
 {
     $h = date('Y-m-d H:00:00');
@@ -291,7 +301,7 @@ function turnstile_ok(string $token): bool
     return ($j['success'] ?? false) === true;
 }
 
-/** Nombre de fois que le mot de passe apparaît dans des fuites (Have I Been Pwned, k-anonymat). -1 si inconnu. */
+/** How many times the password appears in known breaches (Have I Been Pwned, k-anonymity). -1 if unknown. */
 function pwned_count(string $pw): int
 {
     $h = strtoupper(sha1($pw));
@@ -329,7 +339,7 @@ function record_attempt(string $username, bool $ok): void
     q('DELETE FROM login_attempts WHERE at < NOW() - INTERVAL ' . (int)conf('journal_jours') . ' DAY');
 }
 
-/** En-tête ajouté par Cloudflare quand les identifiants envoyés apparaissent dans une fuite connue. */
+/** Header added by Cloudflare when the submitted credentials appear in a known breach. */
 function cf_leaked(): bool
 {
     $v = $_SERVER['HTTP_EXPOSED_CREDENTIAL_CHECK'] ?? '';
@@ -341,7 +351,7 @@ function hash_pw(string $pw): string
     return password_hash($pw, PASSWORD_ARGON2ID);
 }
 
-/** Réglage modifiable dans l'administration, sinon valeur du fichier d'environnement. */
+/** Setting editable in the admin page, otherwise the value from the environment file. */
 function cfg(string $setting, string $envKey, string $default = ''): string
 {
     $v = setting($setting);
@@ -361,7 +371,7 @@ define('MAX_ATTEMPTS', (int)conf('max_tentatives'));
 define('MAX_ATTEMPTS_USER', (int)conf('max_tentatives_usager'));
 define('LOCK_MINUTES', (int)conf('blocage_min'));
 
-/** Prénom de l'usager connecté, pour Lexie. */
+/** First name of the logged-in user, for Lexie. */
 function user_display(?array $u = null): string
 {
     $u ??= user();

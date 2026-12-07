@@ -1,12 +1,12 @@
 <?php
 declare(strict_types=1);
 
-/** Modèle Gemini utilisé quand aucun n'est enregistré dans les réglages. */
-const GEMINI_MODELE_DEFAUT = 'gemini-3.5-flash';
+/** Gemini model used when none is saved in the settings. */
+const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash';
 
 function gemini_json(string $prompt, array $schema, float $temperature = 0.8): ?array
 {
-    $model = cfg('gemini_model', 'GEMINI_MODEL', GEMINI_MODELE_DEFAUT);
+    $model = cfg('gemini_model', 'GEMINI_MODEL', GEMINI_DEFAULT_MODEL);
     $r = http_request("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent", [
         'headers' => ['x-goog-api-key: ' . cfg('gemini_key', 'GEMINI_API_KEY')],
         'json' => [
@@ -75,7 +75,8 @@ function cocktail_schema(): array
     ];
 }
 
-/** Garde-fou : une bouteille citée doit vraiment être en stock. */
+/** Guard: a bottle referenced by a recipe must really be in stock.
+ * The recipe keys (nom, bouteille_id, source, manque, achats...) are French on purpose: recipes are stored as JSON in the database. */
 function cocktails_verify(array $res, array $stock): array
 {
     $res['cocktails'] = is_array($res['cocktails'] ?? null) ? $res['cocktails'] : [];

@@ -1,11 +1,11 @@
 <?php
 declare(strict_types=1);
 
-/* Routes : reconfirmation, clés d'accès et mot de passe, notifications, Lexie et lien invité de l'usager, export, page Mon compte.
- * Incluses par public/index.php, dans sa portée : $path, $post (et après la connexion : $uid, $guest).
- * Chaque bloc ne répond qu'à ses propres chemins et se termine par une sortie (page, redirection, JSON). */
+/* Routes: re-confirmation, passkeys and password, notifications, the user's Lexie settings and guest link, export, My account page.
+ * Included by public/index.php, inside its scope: $path, $post (and after the login check: $uid, $guest).
+ * Each block only answers its own paths and ends with an exit (page, redirect, JSON). */
 
-/* ---------- Reconfirmer que c'est bien toi, avant une action sensible ---------- */
+/* ---------- Re-confirm the user's identity before a sensitive action ---------- */
 if ($path === '/confirmer/cle/options' && $post) json_out(wa_reauth_options($uid));
 if ($path === '/confirmer/cle/verify' && $post) {
     $un = (string)user()['username'];
@@ -47,7 +47,7 @@ if ($path === '/confirmer') {
         . '<p class="muted small">Pour une action sensible, Tchin te redemande ' . ($pwOff ? 'ta clé d\'accès' : ($keys ? 'ton mot de passe ou ta clé d\'accès' : 'ton mot de passe')) . '.</p>'
         . ($err ? '<div class="alert warn">' . e($err) . '</div>' : '');
     if ($keys) {
-        $h .= '<button type="button" class="btn" id="pk-reauth">' . icon('cle', 18) . ' Confirmer avec ma clé d\'accès</button><div class="alert warn" id="pk-err" hidden></div>'
+        $h .= '<button type="button" class="btn" id="pk-reauth">' . icon('key', 18) . ' Confirmer avec ma clé d\'accès</button><div class="alert warn" id="pk-err" hidden></div>'
             . ($pwOff ? '' : '<p class="or">ou avec ton mot de passe</p>');
     }
     if (!$pwOff) {
@@ -59,7 +59,7 @@ if ($path === '/confirmer') {
     page('Confirmer', $h . '</section>');
 }
 
-/* ---------- Clés d'accès de l'usager ---------- */
+/* ---------- The user's passkeys ---------- */
 if ($path === '/passkey/register/options' && $post) {
     require_recent_auth('/compte');
     json_out(wa_register_options(user()));
@@ -99,7 +99,7 @@ if ($path === '/push/test' && $post) {
     json_out(['sent' => $n > 0, 'error' => $n ? '' : 'envoi refusé']);
 }
 
-/* ---------- Comment Lexie m'appelle ---------- */
+/* ---------- How Lexie addresses the user ---------- */
 if ($path === '/compte/lexie' && $post) {
     $g = in_array($_POST['gender'] ?? '', ['h', 'f', 'x'], true) ? $_POST['gender'] : 'h';
     q('UPDATE users SET display_name = ?, gender = ? WHERE id = ?', [mb_substr(trim((string)($_POST['display_name'] ?? '')), 0, 40) ?: null, $g, $uid]);
@@ -107,7 +107,7 @@ if ($path === '/compte/lexie' && $post) {
     redirect('/compte#moi');
 }
 
-/* ---------- Lien invité ---------- */
+/* ---------- Guest link ---------- */
 if ($path === '/compte/invite' && $post) {
     q('UPDATE users SET guest_token = ?, guest_until = NOW() + INTERVAL ' . (int)conf('invite_duree_h') . ' HOUR WHERE id = ?', [bin2hex(random_bytes(16)), $uid]);
     flash('Lien invité créé, valide ' . (int)conf('invite_duree_h') . ' heures.');
@@ -129,7 +129,7 @@ if ($path === '/export') {
     exit;
 }
 
-/* ---------- Mon compte ---------- */
+/* ---------- My account ---------- */
 if ($path === '/compte') {
     $err = '';
     if ($post) {
@@ -152,7 +152,7 @@ if ($path === '/compte') {
     $pwOff = (int)q('SELECT password_disabled FROM users WHERE id = ?', [$uid])->fetchColumn() === 1;
     $kh = '<section class="card narrow"><h2>Clés d\'accès</h2><p class="muted small">Entre avec ton pouce, ton visage ou le NIP de ton appareil, sans mot de passe.</p>';
     foreach ($keys as $k) {
-        $kh .= '<div class="keyrow"><div><b>' . icon('cle', 16) . ' ' . e($k['name']) . '</b><div class="muted small">ajoutée le ' . e(substr($k['created_at'], 0, 10))
+        $kh .= '<div class="keyrow"><div><b>' . icon('key', 16) . ' ' . e($k['name']) . '</b><div class="muted small">ajoutée le ' . e(substr($k['created_at'], 0, 10))
             . ($k['last_used_at'] ? ', utilisée le ' . e(substr($k['last_used_at'], 0, 10)) : '') . '</div></div>'
             . '<form method="post" action="/compte/cle/' . $k['id'] . '/supprimer" data-confirm="Retirer cette clé d\'accès?">' . csrf_field() . '<button class="btn small ghost">Retirer</button></form></div>';
     }
@@ -164,24 +164,24 @@ if ($path === '/compte') {
             . '<button class="btn small ghost">Enregistrer</button></form>';
     }
     $kh .= '</section>';
-    $keysH = $kh; $kh = '';   // $kh garde ensuite « Pour Lexie » et le lien invité
+    $keysH = $kh; $kh = '';   // $kh then holds the "Pour Lexie" section and the guest link
     $me = user();
-    $kh .= '<section class="card narrow" id="moi"><h2>' . icon('bulle') . ' Pour ' . e(lexie_name()) . '</h2><form method="post" action="/compte/lexie">' . csrf_field()
+    $kh .= '<section class="card narrow" id="moi"><h2>' . icon('chat') . ' Pour ' . e(lexie_name()) . '</h2><form method="post" action="/compte/lexie">' . csrf_field()
         . '<label>Comment elle t\'appelle<input name="display_name" maxlength="40" value="' . e($me['display_name'] ?? '') . '" placeholder="' . e($me['username']) . '"></label>'
         . '<label>Elle te parle au<select name="gender">' . implode('', array_map(fn($k, $t) => '<option value="' . $k . '"' . (($me['gender'] ?? 'h') === $k ? ' selected' : '') . '>' . $t . '</option>', ['h', 'f', 'x'], ['masculin', 'féminin', 'neutre'])) . '</select></label>'
         . '<button class="btn small">Enregistrer</button></form></section>';
     $inv = q('SELECT guest_token, guest_until FROM users WHERE id = ? AND guest_until > NOW()', [$uid])->fetch();
-    $kh .= '<section class="card narrow" id="invite"><h2>' . icon('billet') . ' Lien invité</h2><p class="muted small">Tes invités voient le bar et jasent avec ' . e(lexie_name()) . ', sans rien pouvoir modifier.</p>'
-        . ($inv ? '<div class="row"><input id="inv-link" readonly value="https://tchin.kaifi.ca/invite/' . e($inv['guest_token']) . '"><button type="button" class="btn small" data-copy="#inv-link">Copier</button></div>'
+    $kh .= '<section class="card narrow" id="invite"><h2>' . icon('ticket') . ' Lien invité</h2><p class="muted small">Tes invités voient le bar et jasent avec ' . e(lexie_name()) . ', sans rien pouvoir modifier.</p>'
+        . ($inv ? '<div class="row"><input id="inv-link" readonly value="' . e(app_url()) . '/invite/' . e($inv['guest_token']) . '"><button type="button" class="btn small" data-copy="#inv-link">Copier</button></div>'
             . '<p class="muted small">Valide jusqu\'au ' . e(substr($inv['guest_until'], 0, 16)) . '.</p>'
             . '<form method="post" action="/compte/invite/revoquer">' . csrf_field() . '<button class="btn small ghost">Révoquer</button></form>'
           : '<form method="post" action="/compte/invite">' . csrf_field() . '<button class="btn">Créer un lien invité (' . (int)conf('invite_duree_h') . ' h)</button></form>')
         . '</section>';
-    $nh = '<section class="card narrow" id="notif" data-key="' . e(vapid_public()) . '"><h2>' . icon('cloche') . ' Notifications</h2>'
+    $nh = '<section class="card narrow" id="notif" data-key="' . e(vapid_public()) . '"><h2>' . icon('bell') . ' Notifications</h2>'
         . '<p class="muted small">Une alerte sur ce téléphone quand une bouteille que tu aimes ou qui est à sec tombe en promo à la SAQ.</p>'
         . '<p class="st muted">…</p><div class="row"><button type="button" class="btn" id="notif-on">Activer les notifications</button>'
         . '<button type="button" class="btn ghost" id="notif-test" hidden>Tester</button></div></section>'
-        . '<section class="card narrow" id="install"><h2>' . icon('telephone') . ' Installer l\'application</h2>'
+        . '<section class="card narrow" id="install"><h2>' . icon('phone') . ' Installer l\'application</h2>'
         . '<p class="muted small" id="inst-msg">Ajoute Tchin à ton écran d\'accueil pour l\'ouvrir comme une vraie app.</p>'
         . '<button type="button" class="btn" id="inst-btn" hidden>Installer Tchin</button>'
         . '<div id="inst-help" class="muted small"><p>Si le bouton n\'apparaît pas : dans Chrome, touche le menu <b>⋮</b> en haut à droite, puis <b>Ajouter à l\'écran d\'accueil</b> (ou <b>Installer l\'application</b>), puis <b>Installer</b>.</p></div></section>';

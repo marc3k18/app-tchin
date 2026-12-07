@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/* Scanner et recherche : passent par la recherche de la SAQ (aucune IA). */
+/* Scanner and search: both go through the SAQ search (no AI). */
 
 function cup_norm(string $c): string
 {
@@ -15,7 +15,7 @@ function cup_find_local(string $code): ?array
     return q("SELECT id, name, qty, format, image FROM bottles WHERE TRIM(LEADING '0' FROM cup) = ? LIMIT 1", [$n])->fetch() ?: null;
 }
 
-/** Recherche dans le catalogue de la SAQ. Retourne [['code' => ..., 'name' => ...], ...]. */
+/** Searches the SAQ catalogue. Returns [['code' => ..., 'name' => ...], ...]. */
 function saq_search(string $text, int $max = 10): array
 {
     $text = trim(mb_substr($text, 0, 80));
@@ -38,7 +38,7 @@ function saq_search(string $text, int $max = 10): array
     return $out;
 }
 
-/** Trouve la fiche SAQ d'un code-barres et vérifie que le code-barres de la fiche est le bon. */
+/** Finds the SAQ product for a barcode and checks that the product's barcode matches. */
 function cup_find_saq(string $code): ?array
 {
     $n = cup_norm($code);
@@ -48,7 +48,7 @@ function cup_find_saq(string $code): ?array
         foreach (array_slice(saq_search($try, 3), 0, 3) as $hit) {
             $p = saq_fetch($hit['code']);
             if ($p) {
-                // Une fiche SAQ peut avoir plusieurs codes-barres (anciens et nouveaux) : on garde celui scanné.
+                // A SAQ product can have several barcodes (old and new): keep the scanned one.
                 foreach ($p['cups'] ?: [(string)$p['cup']] as $c) {
                     if (cup_norm((string)$c) === $n) { $p['cup'] = $n; return $p; }
                 }
@@ -57,7 +57,7 @@ function cup_find_saq(string $code): ?array
         }
         if (!empty($first)) break;
     }
-    // La SAQ ne garde qu'un code-barres par fiche : on fait confiance au résultat de la recherche par code.
+    // The SAQ only keeps one barcode per product: trust the result of the code search.
     if (!empty($first)) { $first['cup'] = $n; return $first; }
     return null;
 }

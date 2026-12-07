@@ -1,25 +1,26 @@
-# Migrations de la base Tchin
+# Database migrations
 
-Un fichier SQL numéroté par changement de schéma ou de droits : `0002-description-courte.sql`, `0003-...`.
+One numbered SQL file per schema or privilege change: `0002-short-description.sql`, `0003-...`.
 
-## Appliquer une migration
+## Applying a migration
 
-L'app se connecte avec le compte `tchin`@`localhost`, qui n'a que SELECT, INSERT, UPDATE et DELETE (depuis le 2026-11-11). Les migrations se font donc en root, par le socket, dans le LXC 110 :
+The app connects with the `tchin`@`localhost` account, which only has SELECT, INSERT, UPDATE and DELETE.
+Migrations are therefore run as root, over the local socket:
 
-    mariadb tchin < /var/www/tchin/db/migrations/0002-description.sql
+    mariadb tchin < db/migrations/0002-description.sql
 
-Ensuite, regénérer le schéma et le commiter avec la migration :
+Then regenerate the schema and commit it together with the migration:
 
-    cd /var/www/tchin
     mariadb-dump --no-data --skip-dump-date --skip-comments tchin | sed -E 's/ AUTO_INCREMENT=[0-9]+//' > db/schema.sql
     git add db && git commit
 
-## Règles
+## Rules
 
-- Ne pas changer les collations existantes.
-- Prendre un dump avant (`umask 077; mariadb-dump --single-transaction tchin > /root/tchin-AAAAMMJJ.sql`).
-- Lancer `bin/verifier.sh` après.
+- Do not change existing collations.
+- Take a dump first (`umask 077; mariadb-dump --single-transaction tchin > tchin-YYYYMMDD.sql`).
+- Apply the migration before deploying the code that depends on it.
+- Run `bin/smoke-test.sh` afterwards.
 
-## Historique
+## History
 
-- `0001-droits-tchin.sql` : droits du compte de l'app réduits (déjà appliquée le 2026-11-11, point 5 de la revue).
+- `0001-app-privileges.sql`: app account reduced to data-only privileges.

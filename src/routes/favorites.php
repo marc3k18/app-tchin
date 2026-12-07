@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 
-/* Routes : votes et favoris (bouteilles et cocktails), carte imprimable.
- * Incluses par public/index.php, dans sa portée : $path, $post (et après la connexion : $uid, $guest).
- * Chaque bloc ne répond qu'à ses propres chemins et se termine par une sortie (page, redirection, JSON). */
+/* Routes: votes and favorites (bottles and cocktails), printable menu.
+ * Included by public/index.php, inside its scope: $path, $post (and after the login check: $uid, $guest).
+ * Each block only answers its own paths and ends with an exit (page, redirect, JSON). */
 
 if ($path === '/vote' && $post) {
     $in = json_in();
@@ -27,7 +27,7 @@ if ($path === '/vote' && $post) {
     json_out(['error' => 'Type invalide'], 400);
 }
 
-/* ---------- Favoris ---------- */
+/* ---------- Favorites ---------- */
 if ($path === '/favoris/ajouter' && $post) {
     $c = json_decode((string)($_POST['json'] ?? ''), true);
     if (!cocktail_valid($c)) { flash('Cocktail invalide.'); redirect('/favoris'); }
@@ -73,7 +73,7 @@ if ($path === '/favoris' || $path === '/favoris/imprimer') {
         $h .= '</div>';
     }
     $h .= '<div class="bar-head"><h2 class="group">Mes cocktails <span class="muted">' . count($rows) . '</span></h2>' . ($rows ? '<a class="btn small ghost" href="/favoris/imprimer" target="_blank">Carte imprimable</a>' : '') . '</div>';
-    if (!$rows) $h .= '<p class="muted">Mets un ' . icon('pouce', 16) . ' sur les cocktails que tu aimes dans la page Barmaide.</p>';
+    if (!$rows) $h .= '<p class="muted">Mets un ' . icon('thumb-up', 16) . ' sur les cocktails que tu aimes dans la page Barmaide.</p>';
     foreach ($rows as $r) {
         $h .= str_replace(['<article class="card cocktail">', '</article>'], ['<article class="card cocktail" id="c' . $r['id'] . '">', '<form method="post" action="/favoris/' . $r['id'] . '/supprimer" data-confirm="Retirer ce favori?">' . csrf_field() . '<button class="btn small ghost">Retirer</button></form></article>'], cocktail_card(json_decode($r['body'], true), (int)$r['id'], $r['liked'] !== null ? (int)$r['liked'] : null));
     }

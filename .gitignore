@@ -1,5 +1,28 @@
+# Runtime data written by the app (SAQ photos, bartender image)
 storage/
+
+# Local configuration and secrets
+*.env
+!deploy/*.env.example
+.env*
+
+# Backup copies (git is the history)
 *.bak*
 *.avant*
+*.orig
+*.swp
+*~
+
+# Database dumps
+*.sql.gz
+/tchin-*.sql
+
+# Tooling
 venv/
 __pycache__/
+node_modules/
+vendor/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
