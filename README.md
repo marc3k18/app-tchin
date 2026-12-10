@@ -93,6 +93,7 @@ Everything else, from Lexie's personality to the SAQ refresh schedule, is set in
 | `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS` | MariaDB connection |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini access for Lexie (can be overridden in the admin page) |
 | `TURNSTILE_SITEKEY`, `TURNSTILE_SECRET` | Cloudflare Turnstile on the login page |
+| `TRUST_CLOUDFLARE` | `1` when the app is only reachable through Cloudflare: the visitor IP is read from `CF-Connecting-IP`. Leave empty otherwise |
 
 ## Development
 

@@ -55,7 +55,7 @@ foreach ($rows as $b) {
             w('UPDATE bottles SET promo_price = NULL WHERE id = ?', [$b['id']]);
         }
         if ($last === null || $p['saq_price'] === null || abs($last - (float)$p['saq_price']) >= 0.005) w('INSERT INTO price_history (saq_code, d, price, dispo) VALUES (?, CURDATE(), ?, ?) ON DUPLICATE KEY UPDATE price = VALUES(price), dispo = VALUES(dispo)', [$b['saq_code'], $p['saq_price'], $p['saq_dispo']]);
-        if (!$dry) saq_rating_save((int)$b['id'], (string)$b['saq_code']);
+        if ($p['rating'] !== null) w('UPDATE bottles SET saq_rating = ?, saq_reviews = ? WHERE id = ?', [$p['rating']['pct'], $p['rating']['n'], $b['id']]);
         $ok++;
     } catch (Throwable $ex) {
         $errors[] = $b['name'];

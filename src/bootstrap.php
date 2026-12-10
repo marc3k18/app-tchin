@@ -155,9 +155,20 @@ function money(mixed $v): string
     return $v === null || $v === '' ? '' : number_format((float)$v, 2, ',', ' ') . "\u{202F}$";
 }
 
+/** Visitor's IP address. The CF-Connecting-IP header is only trusted with TRUST_CLOUDFLARE=1 in the environment file:
+ * behind a Cloudflare Tunnel, Cloudflare sets it and REMOTE_ADDR is the tunnel. Anywhere else, anyone could forge it. */
 function client_ip(): string
 {
-    return $_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+    $cf = $_SERVER['HTTP_CF_CONNECTING_IP'] ?? '';
+    if (env('TRUST_CLOUDFLARE') === '1' && is_string($cf) && filter_var($cf, FILTER_VALIDATE_IP)) return $cf;
+    return $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+}
+
+/** Text query parameter: '' when missing or not a string (?x[]=1 sends an array). */
+function get_str(string $k): string
+{
+    $v = $_GET[$k] ?? '';
+    return is_string($v) ? $v : '';
 }
 
 function redirect(string $to): never
@@ -361,6 +372,23 @@ function too_many_attempts(string $username): bool
     if ((int)q($w . 'ip = ?', [client_ip()])->fetchColumn() >= MAX_ATTEMPTS) return true;
     return $username !== '' && (int)q($w . 'username = ?', [$username])->fetchColumn() >= MAX_ATTEMPTS_USER;
 }
+
+/** Message shown while logins are blocked. */
+function lock_message(): string
+{
+    return 'Trop de tentatives. Réessaie dans ' . LOCK_MINUTES . ' minutes.';
+}
+
+/** Checks a password and records the attempt in the login log. $hash null (unknown user) still spends the same time. */
+function password_attempt(string $username, string $pw, ?string $hash): bool
+{
+    $ok = password_verify($pw, $hash ?? DUMMY_HASH) && $hash !== null;
+    record_attempt($username, $ok);
+    return $ok;
+}
+
+/** Argon2id hash with the default cost, verified when the username does not exist so that the answer takes the same time. */
+const DUMMY_HASH = '$argon2id$v=19$m=65536,t=4,p=1$c29tZXNhbHRzb21lc2FsdA$4oCmIGR1bW15IGhhc2ggcGFkZGluZw';
 
 function record_attempt(string $username, bool $ok): void
 {
