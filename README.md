@@ -1,6 +1,7 @@
 # Tchin
 
 [![CI](https://github.com/marc3k18/app-tchin/actions/workflows/ci.yml/badge.svg)](https://github.com/marc3k18/app-tchin/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/github/v/tag/marc3k18/app-tchin?sort=semver&label=version)](https://github.com/marc3k18/app-tchin/tags)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **Tchin** is a self-hosted home bar inventory app. It tracks your bottles, how much is left in each one,
@@ -22,7 +23,7 @@ and the user interface is in Québec French. The code and documentation are in E
 - **Favourites**: rate bottles and cocktails, keep favourite recipes and print a cocktail menu.
 - **Statistics**: most valuable and most used bottles, forgotten bottles, value history.
 - **Guest link**: a time-limited, read-only link to show your bar (and chat with Lexie) without an account.
-- **Security**: passkeys (WebAuthn), Argon2id passwords checked against Have I Been Pwned, Cloudflare Turnstile on login, rate limits, strict CSP, CSRF protection on every form.
+- **Security**: passkeys (WebAuthn), Argon2id passwords checked against Have I Been Pwned, Cloudflare Turnstile on login, login and API rate limits, re-confirmation before sensitive actions, strict CSP, CSRF protection on every form.
 - **Installable PWA** with an offline cache for static files and Web Push notifications.
 - **Admin page**: users, Lexie's personality and limits, Gemini model, SAQ refresh schedule, security limits; JSON export and import.
 
@@ -101,11 +102,18 @@ Everything else, from Lexie's personality to the SAQ refresh schedule, is set in
 bash bin/test.sh
 ```
 
-runs the PHP and JavaScript syntax checks, the unit tests in `tests/run.php` and the static file version checks.
+runs the PHP and JavaScript syntax checks, the unit tests in `tests/run.php` (helpers, SAQ parsing, Lexie guards,
+WebAuthn and Web Push cryptography) and the static file version checks.
 The unit tests need a database with the schema loaded (they read settings, never write); CI does the same with a
 MariaDB service container. After a deployment, `bin/smoke-test.sh` also checks the live app through the local web server.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions and the release checklist.
+
+### Versions
+
+Tchin uses [semantic versioning](https://semver.org). The version is `APP_VERSION` in `src/changelog.php`, shown in
+the app's footer, and every release is tagged `vX.Y.Z` ([tags](https://github.com/marc3k18/app-tchin/tags)). The detailed changelog shown to users (in French) is
+`changelog()` in the same file, at `/changelog` in the app.
 
 ### Project layout
 

@@ -11,7 +11,7 @@ localhost, a dedicated PHP-FPM pool and a Cloudflare Tunnel in front. Adapt path
 | Web server | Apache 2.4 (`mpm_event`, `proxy_fcgi`), listening on `127.0.0.1:8080` only (`deploy/apache/tchin.conf`) |
 | PHP | PHP-FPM with OPcache and a pool dedicated to Tchin: own user, socket, `open_basedir`, `disable_functions` (`deploy/php/tchin.conf`) |
 | Database | MariaDB, database `tchin`, app account limited to SELECT, INSERT, UPDATE, DELETE (no DDL) |
-| Exposure | Cloudflare Tunnel (`cloudflared`) only; nothing listens on a public interface |
+| Exposure | Cloudflare Tunnel (`cloudflared`) only; nothing listens on a public interface. Set `TRUST_CLOUDFLARE=1` in the environment file so the visitor IP comes from `CF-Connecting-IP` |
 | Code | `/var/www/tchin`, owned by root, group of the PHP user, read-only for PHP |
 | Writable by PHP | `/var/www/tchin/storage/` only (SAQ photos, bartender image) |
 | Secrets | `/etc/tchin/tchin.env` (mode 640, root and the PHP group). Template: `deploy/tchin.env.example` |
@@ -51,7 +51,7 @@ That is why the "Durée d'une connexion" setting is capped at 30 days.
 4. Run `bash bin/test.sh` (syntax, unit tests, version consistency) and commit.
 5. Apply any database migration first, as root (see `db/migrations/README.md`).
 6. Deploy, reset permissions (`root:<php group>`, files 640, folders 750), then run `bin/smoke-test.sh`.
-   It must end with "All good." Tag the release `v<version>`.
+   It must end with "All good." Tag the release `v<version>` and push the tag.
 
 ## Backup and restore
 
