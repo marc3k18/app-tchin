@@ -27,7 +27,7 @@ if ($path === '/scanner') redirect('/ajouter?scan=1');
 if ($path === '/') {
     // Showcase filters
     $filters = ['stock' => 'En stock', 'notes' => 'Notées', 'entamees' => 'Ouvertes', 'promo' => 'Promo', 'tout' => 'Tout'];
-    $show = is_string($_GET['voir'] ?? null) && isset($filters[$_GET['voir']]) ? $_GET['voir'] : 'stock';
+    $show = isset($filters[get_str('voir')]) ? get_str('voir') : 'stock';
     if ($guest && $show === 'promo') $show = 'stock';
     $sql = [
         'stock' => 'WHERE qty > 0 ORDER BY COALESCE(family, category, "Autre"), name',
@@ -83,7 +83,7 @@ if ($path === '/') {
 
 /* ---------- Global search (JS call) ---------- */
 if ($path === '/recherche' && !$guest) {
-    $t = trim(mb_substr((string)($_GET['q'] ?? ''), 0, 60));
+    $t = trim(mb_substr(get_str('q'), 0, 60));
     if (mb_strlen($t) < 2) json_out(['bottles' => [], 'cocktails' => []]);
     $like = '%' . addcslashes($t, '%_\\') . '%';
     $bs = q('SELECT id, name, family, format, color, subtype, qty, image, rating FROM bottles
@@ -116,7 +116,7 @@ if ($path === '/qty' && $post) {
 
 /* ---------- Add ---------- */
 if ($path === '/ajouter') {
-    $shared = trim(implode(' ', array_filter([(string)($_GET['url'] ?? ''), (string)($_GET['text'] ?? ''), (string)($_GET['title'] ?? '')])));
+    $shared = trim(implode(' ', array_filter([get_str('url'), get_str('text'), get_str('title')])));
     $err = '';
     if ($post && ($_POST['mode'] ?? '') === 'saq' && !quota_ok($uid, 'saq', (int)conf('quota_saq'))) { flash('Doucement, réessaie dans quelques minutes.'); redirect('/ajouter'); }
     if ($post && ($_POST['mode'] ?? '') === 'saq') {
@@ -142,15 +142,15 @@ if ($path === '/ajouter') {
             } else {
                 $img = $p['image_url'] ? saq_save_photo($p['image_url'], $p['saq_code']) : null;
                 $price = $paidV ?? $p['saq_price'];
-                q('INSERT INTO bottles (saq_code, name, category, family, subtype, taste, format, country, region, alcohol, color, producer, cup, description, image, saq_price, saq_dispo, saq_checked_at, price_paid, qty)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NOW(),?,?)', [
+                q('INSERT INTO bottles (saq_code, name, category, family, subtype, taste, format, country, region, alcohol, color, producer, cup, description, image, saq_price, saq_dispo, saq_checked_at, price_paid, qty, saq_rating, saq_reviews)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NOW(),?,?,?,?)', [
                     $p['saq_code'], $p['name'], $p['category'], $p['family'], $p['subtype'], $p['taste'], $p['format'], $p['country'], $p['region'],
                     $p['alcohol'], $p['color'], $p['producer'], $p['cup'], $p['description'], $img, $p['saq_price'], $p['saq_dispo'], $price, $qty,
+                    $p['rating']['pct'] ?? null, $p['rating']['n'] ?? null,
                 ]);
                 $id = (int)db()->lastInsertId();
                 q('INSERT INTO movements (bottle_id, delta, unit_price) VALUES (?, ?, ?)', [$id, $qty, $price]);
                 q('UPDATE bottles SET threshold = ? WHERE id = ?', [(int)conf('seuil_defaut'), $id]);
-                saq_rating_save($id, (string)$p['saq_code']);
                 flash('Ajoutée : ' . $p['name']);
                 redirect('/b/' . $id);
             }
@@ -175,7 +175,7 @@ if ($path === '/ajouter') {
         }
     }
     $val = (string)($_POST['lien'] ?? $shared);
-    $sq = trim((string)($_GET['q'] ?? ''));
+    $sq = trim(get_str('q'));
     if ($sq !== '' && !quota_ok($uid, 'saq', (int)conf('quota_saq'))) { flash('Doucement, réessaie dans quelques minutes.'); redirect('/ajouter'); }
     $found = $sq !== '' ? saq_search($sq, 12) : [];
     $sh = '<section class="card"><h2>Chercher à la SAQ par nom</h2><form method="get" class="row"><input name="q" value="' . e($sq) . '" placeholder="comont rhum"><button class="btn small">Chercher</button></form>';

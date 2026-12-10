@@ -1,12 +1,19 @@
 <?php
 declare(strict_types=1);
 
-const APP_VERSION = '1.19.4';
+const APP_VERSION = '1.19.5';
 
 /** Changelog shown in the app (French UI text), most recent version first. */
 function changelog(): array
 {
     return [
+        ['1.19.5', '2026-12-10', [
+            'Scanner plus rapide : Tchin vérifie le code-barres directement auprès de la SAQ et ne charge que la bonne fiche, au lieu de jusqu\'à six.',
+            'Mise à jour SAQ du mardi : la note des clients arrive avec les autres détails, donc une requête de moins par bouteille.',
+            'Connexion : le message d\'erreur est le même que le mot de passe soit bon ou non quand la connexion par mot de passe est désactivée. Il rappelle d\'utiliser ta clé d\'accès.',
+            'Un lien vers Lexie venant d\'ailleurs remplit seulement le champ, sans envoyer le message. Le bouton Lexie d\'une fiche envoie toujours la question tout de suite.',
+            'L\'adresse IP des visiteurs (limite de tentatives, journal des connexions) n\'est lue dans l\'en-tête de Cloudflare que si le serveur le permet (TRUST_CLOUDFLARE).',
+        ]],
         ['1.19.4', '2026-12-10', [
             'Pages plus rapides : les réglages sont lus en une seule fois par page au lieu d\'un à la fois (la page Administration en faisait plus de 50).',
             'Réglages : un interrupteur que tu as désactivé (une notification, par exemple) affiche maintenant le ● « Modifié » et le bouton pour remettre la valeur par défaut.',

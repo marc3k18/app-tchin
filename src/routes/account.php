@@ -9,7 +9,7 @@ declare(strict_types=1);
 if ($path === '/confirmer/cle/options' && $post) json_out(wa_reauth_options($uid));
 if ($path === '/confirmer/cle/verify' && $post) {
     $un = (string)user()['username'];
-    if (too_many_attempts($un)) json_out(['error' => 'Trop de tentatives. Réessaie dans ' . LOCK_MINUTES . ' minutes.'], 429);
+    if (too_many_attempts($un)) json_out(['error' => lock_message()], 429);
     try {
         wa_login_verify(json_in(), 'reauth', $uid);
     } catch (Throwable $ex) {
@@ -31,11 +31,9 @@ if ($path === '/confirmer') {
         if ($pwOff) {
             $err = 'Le mot de passe est désactivé pour ton compte. Confirme avec ta clé d\'accès.';
         } elseif (too_many_attempts($un)) {
-            $err = 'Trop de tentatives. Réessaie dans ' . LOCK_MINUTES . ' minutes.';
+            $err = lock_message();
         } else {
-            $ok = password_verify((string)($_POST['password'] ?? ''), (string)$me['pass_hash']);
-            record_attempt($un, $ok);
-            if ($ok) {
+            if (password_attempt($un, (string)($_POST['password'] ?? ''), (string)$me['pass_hash'])) {
                 $_SESSION['auth_at'] = time();
                 flash('Merci, c\'est confirmé. Tu peux refaire ton action.');
                 redirect(reauth_back());
@@ -137,9 +135,8 @@ if ($path === '/compte') {
         $new = (string)($_POST['password'] ?? '');
         $hash = (string)q('SELECT pass_hash FROM users WHERE id = ?', [$uid])->fetchColumn();
         $un = (string)user()['username'];
-        if (too_many_attempts($un)) $err = 'Trop de tentatives. Réessaie dans ' . LOCK_MINUTES . ' minutes.';
-        elseif (!password_verify($cur, $hash)) { record_attempt($un, false); $err = 'Mot de passe actuel incorrect.'; }
-        else record_attempt($un, true);
+        if (too_many_attempts($un)) $err = lock_message();
+        elseif (!password_attempt($un, $cur, $hash)) $err = 'Mot de passe actuel incorrect.';
         if ($err === '') {
             if ($new !== ($_POST['password2'] ?? '')) $err = 'Les deux nouveaux mots de passe ne sont pas pareils.';
             else $err = password_problem($new, $un) ?? '';

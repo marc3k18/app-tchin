@@ -373,8 +373,15 @@ document.addEventListener('click', (ev) => {
     } finally { busy = false; }
   };
   form.addEventListener('submit', (ev) => { ev.preventDefault(); send(input.value); });
+  // ?say=... is only sent right away when it comes from a Lexie button of Tchin itself (marked in sessionStorage).
+  // From any other link it only fills the field, so an outside page can't make Lexie spend the Gemini quota.
   const say0 = new URLSearchParams(location.search).get('say');
-  if (say0) { history.replaceState(null, '', '/cocktails'); send(say0); }
+  if (say0) {
+    history.replaceState(null, '', '/cocktails');
+    const own = sessionStorage.getItem('tchin-say') === say0;
+    sessionStorage.removeItem('tchin-say');
+    if (own) send(say0); else { input.value = say0; input.focus(); }
+  }
   document.getElementById('chips')?.addEventListener('click', (ev) => { const b = ev.target.closest('[data-say]'); if (b) send(b.dataset.say); });
 })();
 
@@ -766,4 +773,10 @@ document.addEventListener('click', (ev) => {
   const p = document.createElement('div');
   p.className = 'tip-pop'; p.setAttribute('role', 'tooltip'); p.textContent = t.dataset.tip;
   t.after(p);
+});
+
+// ---------- Lexie button of a bottle page: its question is sent right away on the Barmaide page ----------
+document.addEventListener('click', (ev) => {
+  const a = ev.target.closest('a[href^="/cocktails?say="]');
+  if (a) sessionStorage.setItem('tchin-say', new URL(a.href).searchParams.get('say') || '');
 });

@@ -18,14 +18,15 @@ function saq_url(string $code): string
 /**
  * Product details from the SAQ GraphQL API (since late 2026, the product page no longer
  * contains the "Infos détaillées" table: it is loaded by JavaScript).
- * Returns ['attrs' => [code => value], 'cats' => [[name, level], ...]] or null.
+ * The customer rating comes in the same request.
+ * Returns ['attrs' => [code => value], 'cats' => [[name, level], ...], 'rating' => saq_rating_of()] or null.
  */
 function saq_details(string $code): ?array
 {
     $r = http_request('https://www.saq.com/graphql', [
         'headers' => ['Store: fr'],
         'json' => [
-            'query' => 'query ($s: String!) { products(filter: { sku: { eq: $s } }) { items { sku categories { name level }'
+            'query' => 'query ($s: String!) { products(filter: { sku: { eq: $s } }) { items { sku rating_summary review_count categories { name level }'
                 . ' custom_attributesV2 { items { code ... on AttributeValue { value } ... on AttributeSelectedOptions { selected_options { label } } } } } } }',
             'variables' => ['s' => $code],
         ],
@@ -42,9 +43,16 @@ function saq_details(string $code): ?array
         }
         $cats = [];
         foreach ($it['categories'] ?? [] as $c) $cats[] = [trim((string)($c['name'] ?? '')), (int)($c['level'] ?? 0)];
-        return ['attrs' => $attrs, 'cats' => $cats];
+        return ['attrs' => $attrs, 'cats' => $cats, 'rating' => saq_rating_of($it)];
     }
     return null;
+}
+
+/** SAQ customer rating of a GraphQL product item: ['pct' => 0-100 or null without reviews, 'n' => number of reviews]. */
+function saq_rating_of(array $it): array
+{
+    $n = (int)($it['review_count'] ?? 0);
+    return ['pct' => $n > 0 ? (int)round((float)($it['rating_summary'] ?? 0)) : null, 'n' => $n];
 }
 
 /** Main category path: Produits > Spiritueux > Liqueur et Crème > ... (without Produits). */
@@ -105,7 +113,7 @@ function saq_fetch(string $code): ?array
     $title = trim(preg_replace('~^(\s*(VENTE FINALE|NOUVEAUTÉ|EN PROMOTION)\s*\|\s*)+~iu', '', $title));
 
     // Details from the API; if it does not answer, the bottle is still created with its name, price and photo.
-    $det = saq_details($code) ?? ['attrs' => [], 'cats' => []];
+    $det = saq_details($code) ?? ['attrs' => [], 'cats' => [], 'rating' => null];
     $a = $det['attrs'];
     $path = saq_cat_path($det['cats']);
     $category = $path[0] ?? null;
@@ -146,6 +154,7 @@ function saq_fetch(string $code): ?array
         'image_url' => $image,
         'saq_price' => is_numeric($price) ? (float)$price : null,
         'promo' => $promo, 'saq_dispo' => $avail === 'in stock' ? 'En stock' : ($avail ? 'Rupture' : null),
+        'rating' => $det['rating'],   // null when the API did not answer: keep the stored rating
     ];
 }
 
@@ -166,29 +175,4 @@ function saq_save_photo(string $url, string $code): ?string
     imagejpeg($img, PHOTO_DIR . '/' . $file, 85);
     imagedestroy($img);
     return $file;
-}
-
-/** SAQ customer rating: ['pct' => 0-100, 'n' => number of reviews] or null. */
-function saq_rating(string $code): ?array
-{
-    $r = http_request('https://www.saq.com/graphql', [
-        'headers' => ['Store: fr'],
-        'json' => ['query' => 'query($q:String!){products(search:$q,pageSize:3){items{sku rating_summary review_count}}}', 'variables' => ['q' => $code]],
-        'timeout' => 15,
-    ]);
-    $j = json_decode((string)$r['body'], true);
-    foreach ($j['data']['products']['items'] ?? [] as $it) {
-        if ((string)($it['sku'] ?? '') === $code) {
-            $n = (int)($it['review_count'] ?? 0);
-            return ['pct' => $n > 0 ? (int)round((float)$it['rating_summary']) : null, 'n' => $n];
-        }
-    }
-    return null;
-}
-
-/** Saves the SAQ rating of a bottle. */
-function saq_rating_save(int $id, string $code): void
-{
-    $r = saq_rating($code);
-    if ($r !== null) q('UPDATE bottles SET saq_rating = ?, saq_reviews = ? WHERE id = ?', [$r['pct'], $r['n'], $id]);
 }

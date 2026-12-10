@@ -13,16 +13,13 @@ if ($path === '/login') {
         $un = mb_substr(trim((string)($_POST['username'] ?? '')), 0, 60);
         $pw = (string)($_POST['password'] ?? '');
         if (too_many_attempts($un)) {
-            $err = 'Trop de tentatives. Réessaie dans ' . LOCK_MINUTES . ' minutes.';
+            $err = lock_message();
         } elseif (!turnstile_ok((string)($_POST['cf-turnstile-response'] ?? ''))) {
             $err = 'La vérification anti-robot a échoué. Réessaie.';
         } else {
             $u = q('SELECT id, pass_hash, password_disabled FROM users WHERE username = ?', [$un])->fetch();
-            $ok = $u && password_verify($pw, $u['pass_hash']);
-            $pwOff = $ok && (int)$u['password_disabled'] === 1;
-            if ($pwOff) $ok = false;
-            if (!$u) password_verify($pw, '$argon2id$v=19$m=65536,t=4,p=1$c29tZXNhbHRzb21lc2FsdA$4oCmIGR1bW15IGhhc2ggcGFkZGluZw');
-            record_attempt($un, $ok);
+            // A disabled password counts as a wrong one, with the same message: the answer never tells whether it was right.
+            $ok = password_attempt($un, $pw, $u && (int)$u['password_disabled'] === 0 ? $u['pass_hash'] : null);
             if ($ok) {
                 if (password_needs_rehash($u['pass_hash'], PASSWORD_ARGON2ID)) q('UPDATE users SET pass_hash = ? WHERE id = ?', [hash_pw($pw), $u['id']]);
                 login_as((int)$u['id']);
@@ -30,7 +27,7 @@ if ($path === '/login') {
                 if (cf_leaked() || pwned_count($pw) > 0) $_SESSION['leak'] = 1;
                 redirect('/');
             }
-            $err = !empty($pwOff) ? 'La connexion par mot de passe est désactivée pour ce compte. Utilise ta clé d\'accès.' : 'Nom d\'usager ou mot de passe incorrect.';
+            $err = 'Nom d\'usager ou mot de passe incorrect. Si tu as désactivé la connexion par mot de passe, entre avec ta clé d\'accès.';
         }
     }
     page('Connexion', '<section class="card narrow center"><div class="brandbox">' . logo_full() . '</div>'
@@ -48,7 +45,7 @@ if ($path === '/login') {
 
 if ($path === '/passkey/login/options' && $post) json_out(wa_login_options());
 if ($path === '/passkey/login/verify' && $post) {
-    if (too_many_attempts('')) json_out(['error' => 'Trop de tentatives. Réessaie dans ' . LOCK_MINUTES . ' minutes.'], 429);
+    if (too_many_attempts('')) json_out(['error' => lock_message()], 429);
     try {
         $id = wa_login_verify(json_in());
     } catch (Throwable $ex) {
