@@ -1,12 +1,19 @@
 <?php
 declare(strict_types=1);
 
-const APP_VERSION = '1.19.3';
+const APP_VERSION = '1.19.4';
 
 /** Changelog shown in the app (French UI text), most recent version first. */
 function changelog(): array
 {
     return [
+        ['1.19.4', '2026-12-10', [
+            'Pages plus rapides : les réglages sont lus en une seule fois par page au lieu d\'un à la fois (la page Administration en faisait plus de 50).',
+            'Réglages : un interrupteur que tu as désactivé (une notification, par exemple) affiche maintenant le ● « Modifié » et le bouton pour remettre la valeur par défaut.',
+            'Changer ton mot de passe : les essais du mot de passe actuel comptent maintenant dans la limite de tentatives, comme à la connexion.',
+            'Les adresses des photos de bouteilles sont maintenant protégées par une clé secrète propre à ton serveur.',
+            'Lexie : une réponse incomplète de Gemini ne fait plus planter la conversation.',
+        ]],
         ['1.19.3', '2026-12-07', [
             'Le code et la documentation sont maintenant en anglais, pour le dépôt public sous licence MIT. L\'app reste en français et rien ne change à l\'usage.',
             'L\'adresse de l\'app se règle dans le fichier d\'environnement (APP_URL) au lieu d\'être écrite dans le code.',

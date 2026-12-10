@@ -95,7 +95,7 @@ if ($path === '/compte/motdepasse' && $post) {
 if ($path === '/push/sub' && $post) json_out(['ok' => push_save($uid, json_in())]);
 if ($path === '/push/test' && $post) {
     if (!q('SELECT COUNT(*) FROM push_subs WHERE user_id = ?', [$uid])->fetchColumn()) json_out(['sent' => false, 'error' => 'aucun appareil abonné']);
-    $n = push_user($uid, '🥂 Tchin', 'Les notifications fonctionnent! Je t\'avertis quand une de tes bouteilles est en promo.', '/acheter');
+    $n = push_send($uid, '🥂 Tchin', 'Les notifications fonctionnent! Je t\'avertis quand une de tes bouteilles est en promo.', '/acheter');
     json_out(['sent' => $n > 0, 'error' => $n ? '' : 'envoi refusé']);
 }
 
@@ -136,9 +136,14 @@ if ($path === '/compte') {
         $cur = (string)($_POST['current'] ?? '');
         $new = (string)($_POST['password'] ?? '');
         $hash = (string)q('SELECT pass_hash FROM users WHERE id = ?', [$uid])->fetchColumn();
-        if (!password_verify($cur, $hash)) $err = 'Mot de passe actuel incorrect.';
-        elseif ($new !== ($_POST['password2'] ?? '')) $err = 'Les deux nouveaux mots de passe ne sont pas pareils.';
-        else $err = password_problem($new, user()['username']) ?? '';
+        $un = (string)user()['username'];
+        if (too_many_attempts($un)) $err = 'Trop de tentatives. Réessaie dans ' . LOCK_MINUTES . ' minutes.';
+        elseif (!password_verify($cur, $hash)) { record_attempt($un, false); $err = 'Mot de passe actuel incorrect.'; }
+        else record_attempt($un, true);
+        if ($err === '') {
+            if ($new !== ($_POST['password2'] ?? '')) $err = 'Les deux nouveaux mots de passe ne sont pas pareils.';
+            else $err = password_problem($new, $un) ?? '';
+        }
         if ($err === '') {
             q('UPDATE users SET pass_hash = ? WHERE id = ?', [hash_pw($new), $uid]);
             unset($_SESSION['leak']);

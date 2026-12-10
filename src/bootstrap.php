@@ -13,7 +13,7 @@ set_exception_handler(function (Throwable $ex): void {
     error_log('Tchin exception ' . $ex::class . ' : ' . $ex->getMessage() . ' (' . $ex->getFile() . ':' . $ex->getLine() . ")\n" . $ex->getTraceAsString());
     if (PHP_SAPI === 'cli') { fwrite(STDERR, 'Error: ' . $ex->getMessage() . PHP_EOL); exit(255); }
     $msg = 'Oups, quelque chose a planté de notre bord. Réessaie dans un instant.';
-    $json = str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'json') || str_contains((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'json') || isset($_SERVER['HTTP_X_CSRF']);
+    $json = wants_json();
     if (!headers_sent()) {
         header_remove('Location');
         http_response_code(500);
@@ -26,6 +26,13 @@ set_exception_handler(function (Throwable $ex): void {
         . '<section class="card narrow center"><h1>Oups!</h1><p>' . $msg . ' Si ça continue, l\'erreur est notée dans le journal du serveur.</p>'
         . '<p><a class="btn" href="/">Retour au bar</a></p></section></main></body></html>';
 });
+
+/** True for a call made by the JavaScript (CSRF header, JSON body or JSON accepted): errors must be answered in JSON. */
+function wants_json(): bool
+{
+    return isset($_SERVER['HTTP_X_CSRF']) || str_contains((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'json')
+        || str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'json');
+}
 
 /** Value from the environment file (default /etc/tchin/tchin.env, override with the TCHIN_ENV_FILE variable). */
 function env(string $k, ?string $d = null): ?string
@@ -71,15 +78,39 @@ function q(string $sql, array $args = []): PDOStatement
     return $s;
 }
 
+/** Every stored setting, read with a single query the first time a setting is needed in the request. */
+function &settings_store(): array
+{
+    static $s = null;
+    if ($s === null) $s = q('SELECT k, v FROM settings')->fetchAll(PDO::FETCH_KEY_PAIR);
+    return $s;
+}
+
+/** Reads a stored setting ('' when missing), or saves it when $set is given. */
 function setting(string $k, ?string $set = null): string
 {
-    static $cache = [];   // one read per setting per HTTP request
+    $s = &settings_store();
     if ($set !== null) {
         q('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [$k, $set]);
-        $cache[$k] = $set;
-        return $set;
+        return $s[$k] = $set;
     }
-    return $cache[$k] ??= (string)(q('SELECT v FROM settings WHERE k = ?', [$k])->fetchColumn() ?: '');
+    return (string)($s[$k] ?? '');
+}
+
+/** Stored value of $k, saving $make() first if it is missing. Two first requests at the same time keep the same value. */
+function setting_init(string $k, callable $make): string
+{
+    $s = &settings_store();
+    if (($s[$k] ?? '') !== '') return $s[$k];
+    q('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = IF(v = "", VALUES(v), v)', [$k, $make()]);
+    return $s[$k] = (string)q('SELECT v FROM settings WHERE k = ?', [$k])->fetchColumn();
+}
+
+function setting_delete(string $k): void
+{
+    q('DELETE FROM settings WHERE k = ?', [$k]);
+    $s = &settings_store();
+    unset($s[$k]);
 }
 
 /** Form field text: trimmed, cut to the column length, null when empty. */
@@ -203,8 +234,7 @@ function check_csrf(): void
     $s = $_SESSION['csrf'] ?? '';
     if (!is_string($t) || $t === '' || $s === '' || !hash_equals($s, $t)) {
         // Call made by the JavaScript: readable JSON response, so the screen can offer to reload
-        $js = isset($_SERVER['HTTP_X_CSRF']) || str_contains((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'json');
-        if ($js) {
+        if (wants_json()) {
             http_response_code(401);
             header('Content-Type: application/json');
             echo json_encode(['error' => 'Ta session est expirée. Recharge la page pour te reconnecter.', 'recharger' => true], JSON_UNESCAPED_UNICODE);
@@ -257,8 +287,7 @@ function require_recent_auth(string $back): void
 {
     if (recent_auth()) return;
     $_SESSION['reauth_back'] = $back;
-    $js = isset($_SERVER['HTTP_X_CSRF']) || str_contains((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'json');
-    if ($js) {
+    if (wants_json()) {
         http_response_code(403);
         header('Content-Type: application/json');
         echo json_encode(['error' => 'Confirme d\'abord que c\'est bien toi.', 'reconfirmer' => '/confirmer'], JSON_UNESCAPED_UNICODE);

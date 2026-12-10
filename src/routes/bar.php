@@ -27,7 +27,7 @@ if ($path === '/scanner') redirect('/ajouter?scan=1');
 if ($path === '/') {
     // Showcase filters
     $filters = ['stock' => 'En stock', 'notes' => 'Notées', 'entamees' => 'Ouvertes', 'promo' => 'Promo', 'tout' => 'Tout'];
-    $show = isset($filters[$_GET['voir'] ?? '']) ? $_GET['voir'] : 'stock';
+    $show = is_string($_GET['voir'] ?? null) && isset($filters[$_GET['voir']]) ? $_GET['voir'] : 'stock';
     if ($guest && $show === 'promo') $show = 'stock';
     $sql = [
         'stock' => 'WHERE qty > 0 ORDER BY COALESCE(family, category, "Autre"), name',
