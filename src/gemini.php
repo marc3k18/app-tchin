@@ -75,13 +75,20 @@ function cocktail_schema(): array
     ];
 }
 
+/** The array items of $v that pass $keep (all arrays by default), re-indexed. Anything else from Gemini becomes []. */
+function list_of(mixed $v, ?callable $keep = null): array
+{
+    return array_values(array_filter(is_array($v) ? $v : [], $keep ?? 'is_array'));
+}
+
 /** Guard: a bottle referenced by a recipe must really be in stock.
  * The recipe keys (nom, bouteille_id, source, manque, achats...) are French on purpose: recipes are stored as JSON in the database. */
 function cocktails_verify(array $res, array $stock): array
 {
-    $res['cocktails'] = is_array($res['cocktails'] ?? null) ? $res['cocktails'] : [];
+    $res['cocktails'] = list_of($res['cocktails'] ?? null);
     foreach ($res['cocktails'] as &$c) {
         $missing = 0;
+        $c['ingredients'] = list_of($c['ingredients'] ?? null);
         foreach ($c['ingredients'] as &$i) {
             if (($i['source'] ?? '') === 'bar') {
                 $id = (int)($i['bouteille_id'] ?? 0);
@@ -95,6 +102,6 @@ function cocktails_verify(array $res, array $stock): array
         $c['manque'] = $missing;
     }
     unset($c);
-    $res['achats'] = $res['achats'] ?? [];
+    $res['achats'] = list_of($res['achats'] ?? null, fn($a) => is_array($a) && isset($a['nom'], $a['raison']));
     return $res;
 }

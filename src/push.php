@@ -28,10 +28,14 @@ function vapid_public(): string
     return setting('vapid_pub');
 }
 
+/** VAPID token for a push service. Valid 12 hours, so it is signed once per service per run instead of once per device. */
 function wp_jwt(string $aud): string
 {
+    static $tokens = [];   // aud => [token, expiry]
+    if (isset($tokens[$aud]) && $tokens[$aud][1] - time() > 3600) return $tokens[$aud][0];
     vapid_public();
-    $data = b64u_enc('{"typ":"JWT","alg":"ES256"}') . '.' . b64u_enc(json_encode(['aud' => $aud, 'exp' => time() + 12 * 3600, 'sub' => app_url()]));
+    $exp = time() + 12 * 3600;
+    $data = b64u_enc('{"typ":"JWT","alg":"ES256"}') . '.' . b64u_enc(json_encode(['aud' => $aud, 'exp' => $exp, 'sub' => app_url()]));
     openssl_sign($data, $der, openssl_pkey_get_private(setting('vapid_priv')), OPENSSL_ALGO_SHA256);
     // DER -> raw r||s
     $o = 3; $sig = '';
@@ -39,7 +43,8 @@ function wp_jwt(string $aud): string
         $len = ord($der[$o]); $v = substr($der, $o + 1, $len); $o += $len + 2;
         $sig .= str_pad(ltrim($v, "\0"), 32, "\0", STR_PAD_LEFT);
     }
-    return $data . '.' . b64u_enc($sig);
+    $tokens[$aud] = [$data . '.' . b64u_enc($sig), $exp];
+    return $tokens[$aud][0];
 }
 
 function wp_encrypt(string $payload, string $uaPub, string $auth): string
@@ -80,22 +85,12 @@ function push_one(array $s, array $msg): int
     }
 }
 
-/** Sends to every subscribed device. Returns the number of successes. */
-function push_all(string $title, string $body, string $url = '/'): int
+/** Sends to one user's devices, or to every subscribed device when $uid is null. Returns the number of successes. */
+function push_send(?int $uid, string $title, string $body, string $url = '/'): int
 {
+    $subs = $uid === null ? q('SELECT * FROM push_subs')->fetchAll() : q('SELECT * FROM push_subs WHERE user_id = ?', [$uid])->fetchAll();
     $n = 0;
-    foreach (q('SELECT * FROM push_subs')->fetchAll() as $s) {
-        $c = push_one($s, ['title' => $title, 'body' => $body, 'url' => $url]);
-        if ($c >= 200 && $c < 300) $n++;
-    }
-    return $n;
-}
-
-/** Sends to the devices of a single user. */
-function push_user(int $uid, string $title, string $body, string $url = '/'): int
-{
-    $n = 0;
-    foreach (q('SELECT * FROM push_subs WHERE user_id = ?', [$uid])->fetchAll() as $s) {
+    foreach ($subs as $s) {
         $c = push_one($s, ['title' => $title, 'body' => $body, 'url' => $url]);
         if ($c >= 200 && $c < 300) $n++;
     }

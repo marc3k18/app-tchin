@@ -20,7 +20,7 @@ if (!$dry && !in_array('--force', $argv, true)) {
 }
 /** Write query, skipped in --dry mode. */
 function w(string $sql, array $args = []): void { global $dry; if (!$dry) q($sql, $args); }
-function notify(string $t, string $b, string $u): void { global $dry; if ($dry) echo "[push] $t : $b\n"; else push_all($t, $b, $u); }
+function notify(string $t, string $b, string $u): void { global $dry; if ($dry) echo "[push] $t : $b\n"; else push_send(null, $t, $b, $u); }
 
 $rows = q('SELECT id, name, saq_code, image, saq_price, saq_dispo, liked, qty, threshold, promo_price FROM bottles WHERE saq_code IS NOT NULL ORDER BY name')->fetchAll();
 $ok = 0; $promoSent = []; $changes = []; $errors = [];

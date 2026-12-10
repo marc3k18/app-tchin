@@ -1,5 +1,5 @@
 // Service worker: static file cache and push notifications.
-const CACHE = 'tchin-v1.19.3';
+const CACHE = 'tchin-v1.19.4';
 const STATIC = ['/app.css?v=48', '/app.js?v=35', '/logo-icon.png?v=3', '/icon-192.png?v=2'];
 
 self.addEventListener('install', (e) => {

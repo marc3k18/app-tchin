@@ -8,6 +8,7 @@ require __DIR__ . '/../src/saq.php';
 require __DIR__ . '/../src/scan.php';
 require __DIR__ . '/../src/views.php';
 require __DIR__ . '/../src/webauthn.php';
+require __DIR__ . '/../src/gemini.php';
 
 $cases = 0; $failures = 0;
 function check(string $name, bool $ok): void
@@ -85,6 +86,19 @@ $b = random_bytes(33);
 check('b64u round trip', b64u_dec(b64u_enc($b)) === $b);
 check('b64u without =, + or /', !preg_match('~[=+/]~', b64u_enc("\xfb\xff\xfe")));
 check('b64u invalid rejected', throws(fn() => b64u_dec('@@@'), RuntimeException::class));
+
+// cocktails_verify: a bottle not in stock becomes "manque", malformed parts of a Gemini answer are dropped
+$stock = [7 => ['name' => 'Gin Ungava']];
+$v = cocktails_verify(['cocktails' => [
+    ['nom' => 'A', 'ingredients' => [['nom' => 'Gin', 'source' => 'bar', 'bouteille_id' => 7], ['nom' => 'Rhum', 'source' => 'bar', 'bouteille_id' => 99], ['nom' => 'Glaçons', 'source' => 'manque'], 'texte']],
+    ['nom' => 'B'],
+    'pas un cocktail',
+], 'achats' => [['nom' => 'Vermouth', 'raison' => 'Negroni'], 'x']], $stock);
+check('cocktails_verify bottle in stock', ($v['cocktails'][0]['ingredients'][0]['bouteille'] ?? null) === 'Gin Ungava');
+check('cocktails_verify bottle not in stock', ($v['cocktails'][0]['ingredients'][1]['source'] ?? null) === 'manque');
+check('cocktails_verify ice is not missing', ($v['cocktails'][0]['ingredients'][2]['source'] ?? null) === 'cuisine');
+check('cocktails_verify missing count', ($v['cocktails'][0]['manque'] ?? null) === 1);
+check('cocktails_verify malformed parts dropped', count($v['cocktails']) === 2 && count($v['cocktails'][0]['ingredients']) === 3 && $v['cocktails'][1]['ingredients'] === [] && count($v['achats']) === 1);
 
 echo "$cases cases, $failures failure(s)\n";
 exit($failures ? 1 : 0);

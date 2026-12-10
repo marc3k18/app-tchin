@@ -102,7 +102,13 @@ function photo_url(array $b): string
 function photo_hash(int $id, string $image): string
 {
     $f = PHOTO_DIR . '/' . basename($image);
-    return substr(hash_hmac('sha256', $id . '|' . $image . '|' . (is_file($f) ? filemtime($f) : 0), setting('photo_salt')), 0, 20);
+    return substr(hash_hmac('sha256', $id . '|' . $image . '|' . (is_file($f) ? filemtime($f) : 0), photo_salt()), 0, 20);
+}
+
+/** Secret key of the photo URLs, created on first use (an empty HMAC key would make the URLs guessable). */
+function photo_salt(): string
+{
+    return setting_init('photo_salt', fn() => bin2hex(random_bytes(32)));
 }
 
 function thumbs(string $type, int $id, ?int $liked, string $json = ''): string

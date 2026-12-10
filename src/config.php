@@ -107,15 +107,10 @@ function conf_defs(): array
 /** Value of a setting (saved, otherwise default), already cast to the right type. */
 function conf(string $k): mixed
 {
-    static $all = null;
-    if ($all === null) {
-        $all = [];
-        foreach (q('SELECT k, v FROM settings WHERE k LIKE "c:%"')->fetchAll() as $r) $all[substr($r['k'], 2)] = $r['v'];
-    }
     foreach (conf_defs() as [, $items]) {
         if (!isset($items[$k])) continue;
         [$type, $def] = $items[$k];
-        $v = $all[$k] ?? null;
+        $v = settings_store()['c:' . $k] ?? null;
         if ($v === null || ($v === '' && $type !== 'text')) return $def;
         return match ($type) { 'int', 'jour' => (int)$v, 'float' => (float)$v, 'bool' => $v === '1', default => $v };
     }
@@ -130,7 +125,7 @@ function conf_save(string $group, array $post): int
     foreach ($items as $k => $d) {
         [$type, $def] = $d;
         $o = $d[4] ?? [];
-        if (!empty($post['reset_' . $k])) { q('DELETE FROM settings WHERE k = ?', ['c:' . $k]); $n++; continue; }
+        if (!empty($post['reset_' . $k])) { setting_delete('c:' . $k); $n++; continue; }
         if ($type === 'bool') $v = isset($post[$k]) ? '1' : '0';
         elseif (!array_key_exists($k, $post)) continue;
         else {
@@ -140,7 +135,7 @@ function conf_save(string $group, array $post): int
             elseif ($type === 'time') $v = preg_match('~^([01]\d|2[0-3]):[0-5]\d$~', $v) ? $v : (string)$def;
             else $v = mb_substr(trim($v), 0, 20000);
         }
-        if ($v === (is_bool($def) ? ($def ? '1' : '0') : (string)$def)) { q('DELETE FROM settings WHERE k = ?', ['c:' . $k]); continue; }
+        if ($v === (is_bool($def) ? ($def ? '1' : '0') : (string)$def)) { setting_delete('c:' . $k); continue; }
         setting('c:' . $k, $v);
         $n++;
     }
