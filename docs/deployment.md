@@ -51,8 +51,7 @@ That is why the "Durée d'une connexion" setting is capped at 30 days.
 4. Run `bash bin/test.sh` (syntax, unit tests, version consistency) and commit.
 5. Apply any database migration first, as root (see `db/migrations/README.md`).
 6. Deploy, reset permissions (`root:<php group>`, files 640, folders 750), then run `bin/smoke-test.sh`.
-   It must end with "All good." Tag the release `v<version>` and publish it on the GitHub Releases page with
-   English notes (the in-app changelog stays in French).
+   It must end with "All good." Tag the release `v<version>` and push the tag.
 
 ## Backup and restore
 

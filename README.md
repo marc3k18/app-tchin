@@ -1,7 +1,7 @@
 # Tchin
 
 [![CI](https://github.com/marc3k18/app-tchin/actions/workflows/ci.yml/badge.svg)](https://github.com/marc3k18/app-tchin/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/marc3k18/app-tchin?sort=semver)](https://github.com/marc3k18/app-tchin/releases/latest)
+[![Version](https://img.shields.io/github/v/tag/marc3k18/app-tchin?sort=semver&label=version)](https://github.com/marc3k18/app-tchin/tags)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **Tchin** is a self-hosted home bar inventory app. It tracks your bottles, how much is left in each one,
@@ -112,8 +112,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions and the release checklist
 ### Versions
 
 Tchin uses [semantic versioning](https://semver.org). The version is `APP_VERSION` in `src/changelog.php`, shown in
-the app's footer, and every release is tagged `vX.Y.Z` with its notes on the
-[Releases page](https://github.com/marc3k18/app-tchin/releases). The detailed changelog shown to users (in French) is
+the app's footer, and every release is tagged `vX.Y.Z` ([tags](https://github.com/marc3k18/app-tchin/tags)). The detailed changelog shown to users (in French) is
 `changelog()` in the same file, at `/changelog` in the app.
 
 ### Project layout
