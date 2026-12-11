@@ -27,6 +27,7 @@ require __DIR__ . '/../src/webauthn.php';
 require __DIR__ . '/../src/scan.php';
 require __DIR__ . '/../src/lexie.php';
 require __DIR__ . '/../src/push.php';
+require __DIR__ . '/../src/api.php';
 
 function json_out(array $d, int $code = 200): never
 {
@@ -46,8 +47,9 @@ $path = rtrim((string)parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '
 
 /* ================= Routing =================
  * Routes live in src/routes/. Order only matters around the login check:
- * public files and authentication before it, everything else after. */
+ * public files, the token API and authentication before it, everything else after. */
 require __DIR__ . '/../src/routes/public.php';
+require __DIR__ . '/../src/routes/api.php';
 
 start_session();
 $post = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';

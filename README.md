@@ -24,6 +24,7 @@ and the user interface is in Québec French. The code and documentation are in E
 - **Statistics**: most valuable and most used bottles, forgotten bottles, value history.
 - **Guest link**: a time-limited, read-only link to show your bar (and chat with Lexie) without an account.
 - **Security**: passkeys (WebAuthn), Argon2id passwords checked against Have I Been Pwned, Cloudflare Turnstile on login, login and API rate limits, re-confirmation before sensitive actions, strict CSP, CSRF protection on every form.
+- **Home Assistant**: an optional read-only inventory API lets the [Tchin integration for Home Assistant](https://github.com/marc3k18/ha-tchin) show the bar as sensors and answer voice questions ("Do I have any gin left?").
 - **Installable PWA** with an offline cache for static files and Web Push notifications.
 - **Admin page**: users, Lexie's personality and limits, Gemini model, SAQ refresh schedule, security limits; JSON export and import.
 
@@ -95,6 +96,28 @@ Everything else, from Lexie's personality to the SAQ refresh schedule, is set in
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini access for Lexie (can be overridden in the admin page) |
 | `TURNSTILE_SITEKEY`, `TURNSTILE_SECRET` | Cloudflare Turnstile on the login page |
 | `TRUST_CLOUDFLARE` | `1` when the app is only reachable through Cloudflare: the visitor IP is read from `CF-Connecting-IP`. Leave empty otherwise |
+| `API_TOKEN` | Optional. Secret (32+ characters) that turns on the read-only inventory API used by the [Home Assistant integration](https://github.com/marc3k18/ha-tchin). See [Inventory API](#inventory-api) |
+
+### Inventory API
+
+Setting `API_TOKEN` in the environment file turns on one read-only endpoint, used by the
+[Home Assistant integration](https://github.com/marc3k18/ha-tchin):
+
+```sh
+curl -H "Authorization: Bearer $API_TOKEN" https://tchin.example.com/api/inventory          # every bottle
+curl -H "Authorization: Bearer $API_TOKEN" "https://tchin.example.com/api/inventory?stock=1"  # in stock only
+```
+
+The JSON answer has a `summary` (bottles, units, value at SAQ price and at price paid, bottles to buy) and a
+`bottles` list with every stored field (name, category, taste tag, alcohol, quantity, prices, ratings, notes...)
+plus derived flags (`to_buy`, `to_taste`) and the bottle's `url`. Empty fields are left out.
+
+- Without `API_TOKEN` (or with one shorter than 32 characters) the endpoint answers 404.
+- No session or cookie is used, and nothing can be written.
+- A wrong token answers 401 and is written to the login log as `api token`; after the admin page's attempt limit,
+  that IP gets 429 for the lock duration. These entries do not count against the web login.
+- At most 600 requests per hour.
+- The Apache virtual host needs `CGIPassAuth On` so PHP receives the `Authorization` header (see `deploy/apache/tchin.conf`).
 
 ## Development
 
@@ -126,6 +149,7 @@ the app's footer, and every release is tagged `vX.Y.Z` ([tags](https://github.co
 | `src/views.php` | `page()` (HTML layout and CSP), HTML components, line icons (`icon()`), export and import |
 | `src/changelog.php` | In-app changelog and `APP_VERSION` |
 | `src/routes/public.php` | PWA manifest, public photos `/p/ID-HASH.jpg` |
+| `src/routes/api.php`, `src/api.php` | Read-only inventory API `/api/inventory` (token, no session) |
 | `src/routes/auth.php` | `/login`, passkey login, `/logout`, `/changelog`, `/invite/TOKEN` |
 | `src/routes/account.php` | `/confirmer`, passkeys, password, push, guest link, `/export`, `/compte` |
 | `src/routes/bar.php` | `/scan/lookup`, `/` (showcase), `/recherche`, `/qty`, `/ajouter`, `/acheter` |

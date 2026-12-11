@@ -71,6 +71,10 @@ expect /sante 200
 [ "$(cat "$TMP/b")" = ok ] || ko "/sante does not answer ok"
 ! grep -qi '^set-cookie' "$TMP/h" || ko "/sante sends a cookie"
 ok "/sante answers ok, without a cookie"
+c=$(req /api/inventory)
+[ "$c" = 401 ] || [ "$c" = 404 ] || ko "/api/inventory without a token answers $c instead of 401 (API on) or 404 (API off)"
+! grep -qi '^set-cookie' "$TMP/h" || ko "/api/inventory sends a cookie"
+ok "/api/inventory without a token answers $c, without a cookie"
 for f in /app.css /app.js /sw.js /print.css /favicon.png /icon-192.png /logo-icon.png /logo-tchin.png /barmaide.svg; do
     expect "$f" 200
 done

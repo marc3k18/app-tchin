@@ -10,6 +10,8 @@ require __DIR__ . '/../src/views.php';
 require __DIR__ . '/../src/webauthn.php';
 require __DIR__ . '/../src/gemini.php';
 require __DIR__ . '/../src/push.php';
+require __DIR__ . '/../src/changelog.php';
+require __DIR__ . '/../src/api.php';
 
 $cases = 0; $failures = 0;
 function check(string $name, bool $ok): void
@@ -150,6 +152,28 @@ check('authData too short', throws(fn() => wa_parse_auth_data('abc'), RuntimeExc
 check('saq_cups newest first', saq_cups("{'2019-01-01':'00012345678905','2024-05-24':'00628011553164'}") === ['00628011553164', '00012345678905']);
 check('saq_rating_of', saq_rating_of(['rating_summary' => '72.6', 'review_count' => 3]) === ['pct' => 73, 'n' => 3]);
 check('saq_rating_of without reviews', saq_rating_of(['rating_summary' => 0, 'review_count' => 0]) === ['pct' => null, 'n' => 0]);
+
+// Inventory API: token check and bottle format
+$tok = str_repeat('a1', 20);
+check('api token ok', api_authorized($tok, "Bearer $tok"));
+check('api token case-insensitive scheme', api_authorized($tok, "bearer $tok"));
+check('api token wrong', !api_authorized($tok, 'Bearer ' . str_repeat('b2', 20)));
+check('api token prefix only', !api_authorized($tok, 'Bearer ' . substr($tok, 0, 10)));
+check('api token missing', !api_authorized($tok, ''));
+check('api token basic scheme refused', !api_authorized($tok, 'Basic ' . base64_encode("x:$tok")));
+$row = ['id' => '7', 'name' => 'Gin X', 'category' => 'Spiritueux', 'family' => 'Gin', 'subtype' => null, 'taste' => 'Aromatique et rond',
+    'format' => '750 ml', 'alcohol' => '43 %', 'color' => null, 'country' => 'Canada', 'region' => '', 'producer' => null, 'aromas' => null,
+    'description' => null, 'qty' => '1', 'threshold' => '0', 'level' => '25', 'opened_at' => '2026-01-02', 'price_paid' => '39.75',
+    'saq_price' => '42.00', 'promo_price' => null, 'saq_dispo' => null, 'saq_checked_at' => null, 'saq_code' => '123', 'saq_rating' => '88',
+    'saq_reviews' => '12', 'rating' => '5', 'liked' => '1', 'notes' => '', 'last_moved_at' => '2026-12-01 10:00:00', 'created_at' => '2025-01-01 10:00:00', 'image' => 'x.jpg', 'cup' => '000'];
+$b = api_bottle($row, false);
+check('api_bottle types', $b['id'] === 7 && $b['qty'] === 1 && $b['price_paid'] === 39.75 && $b['saq_rating_pct'] === 88 && $b['liked'] === true);
+check('api_bottle taste tag', $b['taste_tag'] === 'Aromatique et rond');
+check('api_bottle empty fields left out', !array_key_exists('region', $b) && !array_key_exists('notes', $b) && !array_key_exists('subtype', $b));
+check('api_bottle no photo or barcode', !array_key_exists('image', $b) && !array_key_exists('cup', $b));
+check('api_bottle last opened bottle at 25% is to buy', $b['to_buy'] === true && $b['to_taste'] === false);
+check('api_bottle false flags kept', api_bottle(['qty' => '3', 'level' => null] + $row, false)['to_buy'] === false);
+check('api_bottle never restock', !array_key_exists('restock_at', api_bottle(['threshold' => '-1', 'qty' => '0'] + $row, false)));
 
 echo "$cases cases, $failures failure(s)\n";
 exit($failures ? 1 : 0);
