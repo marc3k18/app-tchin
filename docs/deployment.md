@@ -15,6 +15,7 @@ localhost, a dedicated PHP-FPM pool and a Cloudflare Tunnel in front. Adapt path
 | Code | `/var/www/tchin`, owned by root, group of the PHP user, read-only for PHP |
 | Writable by PHP | `/var/www/tchin/storage/` only (SAQ photos, bartender image) |
 | Secrets | `/etc/tchin/tchin.env` (mode 640, root and the PHP group). Template: `deploy/tchin.env.example` |
+| Inventory API (optional) | `API_TOKEN` in the environment file (`openssl rand -hex 32`) and `CGIPassAuth On` in the virtual host, so the [Home Assistant integration](https://github.com/marc3k18/ha-tchin) can read `/api/inventory` |
 
 ## Reference configuration files
 

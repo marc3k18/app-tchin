@@ -1,12 +1,16 @@
 <?php
 declare(strict_types=1);
 
-const APP_VERSION = '1.19.5';
+const APP_VERSION = '1.20.0';
 
 /** Changelog shown in the app (French UI text), most recent version first. */
 function changelog(): array
 {
     return [
+        ['1.20.0', '2026-12-10', [
+            'Home Assistant : Lexie, ton assistante vocale de la maison, peut maintenant lire tout ton inventaire (quantités, prix, pastilles, degré d\'alcool, notes, à sec, à goûter) grâce à l\'intégration Tchin pour Home Assistant.',
+            'L\'accès se fait par une adresse en lecture seule protégée par un jeton secret (API_TOKEN dans le fichier d\'environnement). Sans jeton, elle n\'existe pas. Un mauvais jeton est noté dans le journal des connexions sous « api token ».',
+        ]],
         ['1.19.5', '2026-12-10', [
             'Scanner plus rapide : Tchin vérifie le code-barres directement auprès de la SAQ et ne charge que la bonne fiche, au lieu de jusqu\'à six.',
             'Mise à jour SAQ du mardi : la note des clients arrive avec les autres détails, donc une requête de moins par bouteille.',

@@ -153,12 +153,18 @@ function promo_tag(array $b): string
 /** Fragile bottle opened for longer than the configured number of days. */
 function taste_tag(array $b): string
 {
-    if (empty($b['opened_at']) || strtotime($b['opened_at']) > strtotime('-' . (int)conf('gouter_jours') . ' days')) return '';
+    return is_to_taste($b) ? '<span class="tag taste">⏳ à goûter</span>' : '';
+}
+
+/** True for a fragile bottle (family or type in the « Familles fragiles » setting) opened longer ago than « À goûter après ». */
+function is_to_taste(array $b): bool
+{
+    if (empty($b['opened_at']) || strtotime($b['opened_at']) > strtotime('-' . (int)conf('gouter_jours') . ' days')) return false;
     $t = mb_strtolower(($b['family'] ?? '') . ' ' . ($b['subtype'] ?? ''));
     foreach (array_filter(array_map('trim', explode(',', mb_strtolower((string)conf('gouter_familles'))))) as $w) {
-        if (str_contains($t, $w)) return '<span class="tag taste">⏳ à goûter</span>';
+        if (str_contains($t, $w)) return true;
     }
-    return '';
+    return false;
 }
 
 /** Clickable stars on the bottle page (1 to 5). Tapping the current rating clears it. */

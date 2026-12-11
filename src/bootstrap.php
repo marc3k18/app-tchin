@@ -368,9 +368,10 @@ function password_problem(string $pw, string $username = ''): ?string
 
 function too_many_attempts(string $username): bool
 {
-    $w = 'SELECT COUNT(*) FROM login_attempts WHERE ok = 0 AND at > NOW() - INTERVAL ' . LOCK_MINUTES . ' MINUTE AND ';
-    if ((int)q($w . 'ip = ?', [client_ip()])->fetchColumn() >= MAX_ATTEMPTS) return true;
-    return $username !== '' && (int)q($w . 'username = ?', [$username])->fetchColumn() >= MAX_ATTEMPTS_USER;
+    // Wrong API tokens (see src/api.php) have their own lock and do not block the web login
+    $w = 'SELECT COUNT(*) FROM login_attempts WHERE ok = 0 AND username <> ? AND at > NOW() - INTERVAL ' . LOCK_MINUTES . ' MINUTE AND ';
+    if ((int)q($w . 'ip = ?', [API_LOG_USER, client_ip()])->fetchColumn() >= MAX_ATTEMPTS) return true;
+    return $username !== '' && (int)q($w . 'username = ?', [API_LOG_USER, $username])->fetchColumn() >= MAX_ATTEMPTS_USER;
 }
 
 /** Message shown while logins are blocked. */
@@ -427,6 +428,8 @@ require __DIR__ . '/config.php';
 define('MAX_ATTEMPTS', (int)conf('max_tentatives'));
 define('MAX_ATTEMPTS_USER', (int)conf('max_tentatives_usager'));
 define('LOCK_MINUTES', (int)conf('blocage_min'));
+/** Login log name of wrong API tokens (src/api.php). Not a valid username (no spaces allowed), so it never matches an account. */
+const API_LOG_USER = 'api token';
 
 /** First name of the logged-in user, for Lexie. */
 function user_display(?array $u = null): string
