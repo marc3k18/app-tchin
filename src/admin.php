@@ -149,7 +149,7 @@ $h .= '</section>';
 $h .= '<section class="card"><h2>Barmaide</h2><form method="post" action="/admin/barmaide/nom" class="row">' . csrf_field() . '<label>Son nom<input name="nom" maxlength="30" value="' . e(setting('barmaide_nom') ?: 'Lexie') . '"></label><button class="btn small" style="align-self:end;margin-bottom:10px">Enregistrer</button></form><div class="bm"><img class="bm-av" src="/barmaide-img?v=' . e(setting('barmaide_v') ?: '1') . '" alt="">'
     . '<p class="muted small">Sa photo ou son GIF animé, affiché en rond dans la page Barmaide. GIF, JPEG, PNG ou WebP, ' . (int)conf('photo_max_mo') . ' Mo maximum.</p></div>'
     . '<form method="post" action="/admin/barmaide" enctype="multipart/form-data">' . csrf_field()
-    . '<input type="file" name="image" accept="image/gif,image/jpeg,image/png,image/webp" required><button class="btn small">Téléverser</button></form>'
+    . '<input type="file" name="image" aria-label="Image de la barmaide" accept="image/gif,image/jpeg,image/png,image/webp" required><button class="btn small">Téléverser</button></form>'
     . (setting('barmaide_img') !== '' ? '<form method="post" action="/admin/barmaide" class="spaced">' . csrf_field() . '<input type="hidden" name="retirer" value="1"><button class="btn small ghost">Revenir au dessin</button></form>' : '')
     . '</section>';
 

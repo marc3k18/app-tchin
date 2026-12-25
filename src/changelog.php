@@ -1,12 +1,19 @@
 <?php
 declare(strict_types=1);
 
-const APP_VERSION = '1.20.0';
+const APP_VERSION = '1.20.1';
 
 /** Changelog shown in the app (French UI text), most recent version first. */
 function changelog(): array
 {
     return [
+        ['1.20.1', '2026-12-25', [
+            'Home Assistant et la page « À sec » comptent maintenant les bouteilles à racheter de la même façon : les bouteilles que tu n\'aimes pas et celles dont tu as un double en stock ne comptent plus.',
+            'Prix SAQ : si la mise à jour plante en route, elle réessaie 15 minutes plus tard au lieu d\'attendre la semaine suivante. Une fiche SAQ sans prix n\'efface plus le dernier prix connu.',
+            'Lien invité : il est annulé dès que le mot de passe du compte change ou qu\'une clé d\'accès est retirée.',
+            'Lecteur d\'écran : les réponses de la barmaide sont annoncées, la page active du menu est indiquée et les champs ont tous un nom.',
+            'Très petits écrans : les pages ne débordent plus sur le côté.',
+        ]],
         ['1.20.0', '2026-12-10', [
             'Home Assistant : Lexie, ton assistante vocale de la maison, peut maintenant lire tout ton inventaire (quantités, prix, pastilles, degré d\'alcool, notes, à sec, à goûter) grâce à l\'intégration Tchin pour Home Assistant.',
             'L\'accès se fait par une adresse en lecture seule protégée par un jeton secret (API_TOKEN dans le fichier d\'environnement). Sans jeton, elle n\'existe pas. Un mauvais jeton est noté dans le journal des connexions sous « api token ».',

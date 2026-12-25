@@ -355,7 +355,7 @@ document.addEventListener('click', (ev) => {
     if (!text || busy) return;
     busy = true; input.value = '';
     add('<div class="msg me"><div class="bubble">' + esc(text) + '</div></div>');
-    add('<div class="msg lexie typing"><img class="av" src="' + avatar + '" alt=""><div><div class="bubble">•••</div></div></div>');
+    add('<div class="msg lexie typing" aria-hidden="true"><img class="av" src="' + avatar + '" alt=""><div><div class="bubble">•••</div></div></div>');
     const typing = chat.lastElementChild;
     try {
       let r;

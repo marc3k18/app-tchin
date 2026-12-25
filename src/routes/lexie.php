@@ -60,7 +60,7 @@ if ($path === '/lexie/nouveau' && $post) {
 }
 if ($path === '/cocktails') {
     $name = lexie_name();
-    $h = '<div class="chat" id="chat" data-rate="' . (float)conf('voix_vitesse') . '" data-pitch="' . (float)conf('voix_tonalite') . '">'
+    $h = '<h1 class="sr">' . e($name) . ', ta barmaide</h1><div class="chat" id="chat" role="log" data-rate="' . (float)conf('voix_vitesse') . '" data-pitch="' . (float)conf('voix_tonalite') . '">'
         . '<div class="msg lexie hero"><img class="av" src="/barmaide-img?v=' . e(setting('barmaide_v') ?: '1') . '" alt="' . e($name) . '">'
         . '<div><div class="who">' . e($name) . ' <span class="muted">ta barmaide</span><button type="button" class="speak" aria-label="Écouter">' . icon('speaker', 18) . '</button>' . ($guest ? '' : '<button type="button" class="fridge-btn" id="fridge-btn" aria-label="Mon frigo : ce que j\'ai à la cuisine" title="Mon frigo">' . fridge_icon() . '</button>') . '</div><div class="bubble">' . e(conf_fill((string)conf($guest ? 'lexie_accueil_invite' : 'lexie_accueil'), ['NOM' => $name, 'USAGER' => $guest ? '' : user_display(), 'QUAND' => lexie_period()[1]])) . '</div></div></div>';
     foreach ($_SESSION['lexie'] ?? [] as $m) {
@@ -73,7 +73,7 @@ if ($path === '/cocktails') {
         }, explode("\n", (string)conf('lexie_chips')))) . '</div>'
         . '<div class="toggles"><label class="onlystock"><input type="checkbox" id="only-stock"' . (conf('lexie_stock_defaut') ? ' checked' : '') . '><span>Seulement ce que j\'ai</span></label>'
         . '<label class="onlystock" id="auto-voice-wrap" hidden><input type="checkbox" id="auto-voice"><span>' . icon('speaker', 16) . ' Lexie parle</span></label></div>'
-        . '<form class="composer" id="composer"><input id="say" autocomplete="off" maxlength="' . (int)conf('lexie_msg_max') . '" placeholder="Dis-moi ce qui te tente…"><button class="send" aria-label="Envoyer">' . icon('send') . '</button></form>'
+        . '<form class="composer" id="composer"><input id="say" aria-label="Ton message" autocomplete="off" maxlength="' . (int)conf('lexie_msg_max') . '" placeholder="Dis-moi ce qui te tente…"><button class="send" aria-label="Envoyer">' . icon('send') . '</button></form>'
         . (!empty($_SESSION['lexie']) ? '<form method="post" action="/lexie/nouveau" class="center spaced">' . csrf_field() . '<button class="btn small ghost">Nouvelle conversation</button></form>' : '')
         . ($guest ? '' : kitchen_editor());
     page($name, $h, '/cocktails');

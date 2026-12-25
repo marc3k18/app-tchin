@@ -12,20 +12,25 @@ function wp_pub_pem(string $raw): string
 function wp_new_key(): array
 {
     $k = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
-    $d = openssl_pkey_get_details($k)['ec'];
-    $raw = "\x04" . str_pad($d['x'], 32, "\0", STR_PAD_LEFT) . str_pad($d['y'], 32, "\0", STR_PAD_LEFT);
-    return [$k, $raw];
+    return [$k, wp_raw_public($k)];
 }
 
+/** Uncompressed public point (65 bytes) of an EC private key. */
+function wp_raw_public(OpenSSLAsymmetricKey $k): string
+{
+    $d = openssl_pkey_get_details($k)['ec'];
+    return "\x04" . str_pad($d['x'], 32, "\0", STR_PAD_LEFT) . str_pad($d['y'], 32, "\0", STR_PAD_LEFT);
+}
+
+/** Public VAPID key. Only the private key is stored (created once, even by two first requests at the same time);
+ * the public key is always computed from it, so the two can never mismatch. */
 function vapid_public(): string
 {
-    if (setting('vapid_priv') === '') {
-        [$k, $raw] = wp_new_key();
-        openssl_pkey_export($k, $pem);
-        setting('vapid_priv', $pem);
-        setting('vapid_pub', b64u_enc($raw));
-    }
-    return setting('vapid_pub');
+    $pem = setting_init('vapid_priv', function (): string {
+        openssl_pkey_export(wp_new_key()[0], $pem);
+        return $pem;
+    });
+    return b64u_enc(wp_raw_public(openssl_pkey_get_private($pem)));
 }
 
 /** VAPID token for a push service. Valid 12 hours, so it is signed once per service per run instead of once per device. */

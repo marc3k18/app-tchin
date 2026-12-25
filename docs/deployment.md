@@ -28,13 +28,14 @@ The files in `deploy/` are reference copies without secrets. Edit the real file 
 | `deploy/cron/tchin-saq` | `/etc/cron.d/tchin-saq` |
 | `deploy/cron/tchin-sessions` | `/etc/cron.d/tchin-sessions` |
 | `deploy/cron/tchin-sessions-cleanup` | `/usr/local/sbin/tchin-sessions-cleanup` |
+| `deploy/logrotate/tchin` | `/etc/logrotate.d/tchin` |
 | `deploy/tchin.env.example` | `/etc/tchin/tchin.env` (key names only: never commit the real file) |
 
 ## Scheduled jobs
 
 | Job | When | What it does |
 |---|---|---|
-| `tchin-saq` | Every 15 minutes, as the PHP user | Runs `bin/refresh-saq.php`, which only works once a day, on the day and at the time chosen in the admin page. Dry run: `runuser -u tchin -- php bin/refresh-saq.php --dry` |
+| `tchin-saq` | Every 15 minutes, as the PHP user | Runs `bin/refresh-saq.php`, which only runs once a week (again 15 minutes later if it crashed), on the day and at the time chosen in the admin page. Dry run: `runuser -u tchin -- php bin/refresh-saq.php --dry` |
 | `tchin-sessions` | Daily at 4:23, as root | Deletes anonymous PHP sessions older than 24 hours |
 | Database dump | Daily (your backup tool) | `mariadb-dump --single-transaction tchin \| gzip` into a rotating backup folder |
 
