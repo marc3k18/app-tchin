@@ -64,7 +64,7 @@ if ($path === '/favoris' || $path === '/favoris/imprimer') {
         $h .= '<div class="grid">';
         $twins = twin_labels($fav);
         foreach ($fav as $b) {
-            $h .= '<div class="bottle card"><a href="/b/' . $b['id'] . '" class="ph"><img src="' . photo_url($b) . '" alt="" loading="lazy"></a>'
+            $h .= '<div class="bottle card"><a href="/b/' . $b['id'] . '" class="ph" tabindex="-1" aria-hidden="true"><img src="' . photo_url($b) . '" alt="" loading="lazy"></a>'
                 . '<div class="info"><a href="/b/' . $b['id'] . '" class="nm">' . e($b['name']) . '</a>'
                 . (isset($twins[(int)$b['id']]) ? '<span class="twin">' . e($twins[(int)$b['id']]) . '</span>' : '')
                 . '<div class="muted small">' . ((int)$b['qty'] > 0 ? (int)$b['qty'] . ' au bar' : 'à sec') . ($b['saq_price'] ? ' · ' . money($b['saq_price']) : '') . '</div>'

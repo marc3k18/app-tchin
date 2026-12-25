@@ -34,7 +34,9 @@ bash bin/test.sh
 This needs PHP, Node.js and a MariaDB database with `db/schema.sql` loaded. Point `TCHIN_ENV_FILE` to an environment
 file for that database (see `deploy/tchin.env.example`). CI runs the same script on every pull request.
 
-Add a case to `tests/run.php` when you change a pure helper function.
+Add a case to `tests/run.php` when you change a pure helper function, and to `tests/routes.php` when you change who can
+open a page. The route tests write to the database: run them with `php tests/routes.php` on a database whose name ends
+in `_test`, never on a real one.
 
 ## Releasing
 

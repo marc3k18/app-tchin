@@ -162,7 +162,7 @@ the app's footer, and every release is tagged `vX.Y.Z` ([tags](https://github.co
 | `src/saq.php`, `src/scan.php` | SAQ product data, search and barcodes |
 | `src/push.php`, `src/webauthn.php` | Web Push and WebAuthn, without libraries |
 | `bin/refresh-saq.php` | Weekly SAQ refresh (cron) |
-| `bin/test.sh`, `bin/smoke-test.sh`, `tests/run.php` | Checks and unit tests |
+| `bin/test.sh`, `bin/smoke-test.sh`, `tests/run.php`, `tests/routes.php` | Checks, unit tests, route tests (access rights) |
 | `db/schema.sql`, `db/migrations/` | Database schema and migrations |
 | `deploy/` | Reference server configuration (no secrets) |
 

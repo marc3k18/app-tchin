@@ -29,7 +29,7 @@ function api_authorized(string $token, string $header): bool
 }
 
 /** One bottle for the API: typed values, empty fields left out, derived flags added. */
-function api_bottle(array $b, bool $toTaste): array
+function api_bottle(array $b, bool $toTaste, bool $toBuy): array
 {
     $num = fn($v) => $v === null || $v === '' ? null : (float)$v;
     $int = fn($v) => $v === null || $v === '' ? null : (int)$v;
@@ -52,7 +52,7 @@ function api_bottle(array $b, bool $toTaste): array
         'description' => $b['description'],
         'qty' => $qty,
         'restock_at' => $threshold >= 0 ? $threshold : null,
-        'to_buy' => $threshold >= 0 && ($qty <= $threshold || ($qty === 1 && (int)$b['level'] === 25)),
+        'to_buy' => $toBuy,
         'opened_level_pct' => $int($b['level']),
         'opened_on' => $b['opened_at'],
         'to_taste' => $toTaste,
@@ -78,7 +78,8 @@ function api_bottle(array $b, bool $toTaste): array
 function api_inventory(bool $inStock = false): array
 {
     $rows = q('SELECT * FROM bottles' . ($inStock ? ' WHERE qty > 0' : '') . ' ORDER BY qty <= 0, category, family, name')->fetchAll();
-    $bottles = array_map(fn($b) => api_bottle($b, is_to_taste($b)), $rows);
+    $toBuy = array_flip(q('SELECT b.id FROM bottles b WHERE ' . TO_BUY_SQL)->fetchAll(PDO::FETCH_COLUMN));
+    $bottles = array_map(fn($b) => api_bottle($b, is_to_taste($b), isset($toBuy[$b['id']])), $rows);
     // value_saq: same formula as the bar header (an opened bottle counts for its remaining level). value_paid: as in Stats.
     $t = q('SELECT COALESCE(SUM(qty), 0) units,
             COALESCE(SUM((qty - 1 + COALESCE(level, 100) / 100) * COALESCE(saq_price, price_paid, 0)), 0) value,

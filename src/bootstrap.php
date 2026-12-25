@@ -270,7 +270,7 @@ function user(): ?array
 /** Invalidates all other sessions of the user (the current session stays valid if it belongs to them). */
 function bump_sessions(int $uid): void
 {
-    q('UPDATE users SET session_v = session_v + 1 WHERE id = ?', [$uid]);
+    q('UPDATE users SET session_v = session_v + 1, guest_token = NULL, guest_until = NULL WHERE id = ?', [$uid]);
     if ((int)($_SESSION['uid'] ?? 0) === $uid) {
         $_SESSION['sv'] = (int)q('SELECT session_v FROM users WHERE id = ?', [$uid])->fetchColumn();
     }

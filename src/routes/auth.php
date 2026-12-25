@@ -30,11 +30,11 @@ if ($path === '/login') {
             $err = 'Nom d\'usager ou mot de passe incorrect. Si tu as désactivé la connexion par mot de passe, entre avec ta clé d\'accès.';
         }
     }
-    page('Connexion', '<section class="card narrow center"><div class="brandbox">' . logo_full() . '</div>'
-        . ($err ? '<div class="alert warn">' . e($err) . '</div>' : '')
+    page('Connexion', '<h1 class="sr">Connexion à Tchin</h1><section class="card narrow center"><div class="brandbox">' . logo_full() . '</div>'
+        . ($err ? '<div class="alert warn" role="alert">' . e($err) . '</div>' : '')
         . '<meta name="csrf" content="' . csrf() . '">'
         . '<button type="button" class="btn passkey" id="pk-login" hidden>' . icon('key', 18) . ' Entrer avec une clé d\'accès</button>'
-        . '<div class="alert warn" id="pk-err" hidden></div><p class="or" id="pk-or" hidden>ou avec ton mot de passe</p>'
+        . '<div class="alert warn" id="pk-err" role="alert" hidden></div><p class="or" id="pk-or" hidden>ou avec ton mot de passe</p>'
         . '<form method="post" action="/login">' . csrf_field()
         . '<label>Nom d\'usager<input name="username" autocomplete="username" required></label>'
         . '<label>Mot de passe<input type="password" name="password" autocomplete="current-password" required></label>'

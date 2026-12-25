@@ -58,13 +58,14 @@ function page(string $title, string $body, string $active = ''): never
     $guest = !$u && !empty($_SESSION['guest']);
     $isAdmin = $u && !empty($u['is_admin']);
     $nav = '';
+    $on = ' class="on" aria-current="page"';
     if ($guest) {
-        $nav = '<a href="/"' . ($active === '/' ? ' class="on"' : '') . '><span class="ni">' . icon('bar', 24) . '</span>Bar</a><a href="/cocktails"' . ($active === '/cocktails' ? ' class="on"' : '') . '><span class="ni">' . icon('bartender', 24) . '</span>Barmaide</a>';
+        $nav = '<a href="/"' . ($active === '/' ? $on : '') . '><span class="ni">' . icon('bar', 24) . '</span>Bar</a><a href="/cocktails"' . ($active === '/cocktails' ? $on : '') . '><span class="ni">' . icon('bartender', 24) . '</span>Barmaide</a>';
     }
     if ($u) {
         $links = ['/' => ['bar', 'Bar'], '/cocktails' => ['bartender', 'Barmaide'], '/favoris' => ['heart', 'Favoris'], '/acheter' => ['empty-bottle', 'À sec']];
         foreach ($links as $href => [$ic, $tx]) {
-            $nav .= '<a href="' . $href . '"' . ($active === $href ? ' class="on"' : '') . '><span class="ni">' . icon($ic, 24) . '</span>' . e($tx) . '</a>';
+            $nav .= '<a href="' . $href . '"' . ($active === $href ? $on : '') . '><span class="ni">' . icon($ic, 24) . '</span>' . e($tx) . '</a>';
         }
     }
     $flash = flash();
@@ -76,17 +77,17 @@ function page(string $title, string $body, string $active = ''): never
         . '<title>' . e($title) . ' · Tchin</title>'
         . '<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0f141b">'
         . '<link rel="icon" href="/favicon.png?v=2" type="image/png">' . ($u || $guest ? '<meta name="csrf" content="' . csrf() . '">' : '') . '<link rel="apple-touch-icon" href="/icon-192.png?v=2">'
-        . '<link rel="stylesheet" href="/app.css?v=48"><script src="/app.js?v=36" defer></script></head><body>'
+        . '<link rel="stylesheet" href="/app.css?v=49"><script src="/app.js?v=37" defer></script></head><body>'
         . '<header class="top' . ($guest ? ' guest' : '') . '">' . ($u || $guest ? '<a class="brand" href="/">' . logo_svg(50) . '<span>Tchin</span></a>' : '<span></span>')
         . ($guest ? '<div class="tools"><span class="guestpill">Invité</span></div>' : '')
         . ($u ? '<div class="tools"><button type="button" class="gs-btn" id="gs-btn" aria-label="Rechercher" aria-expanded="false">' . icon('search') . '</button><a class="addbtn' . ($active === '/ajouter' ? ' on' : '') . '" href="/ajouter">+ Ajouter</a>'
-            . '<details class="usermenu"><summary aria-label="Menu de ' . e($u['username']) . '"><span class="avatar">' . e(mb_strtoupper(mb_substr($u['username'], 0, 1))) . '</span><span class="car">▾</span></summary><div class="dd"><div class="ddname">' . e($u['username']) . '</div>'
+            . '<details class="usermenu"><summary aria-label="Menu de ' . e($u['username']) . '"><span class="avatar" aria-hidden="true">' . e(mb_strtoupper(mb_substr($u['username'], 0, 1))) . '</span><span class="car" aria-hidden="true">▾</span></summary><div class="dd"><div class="ddname">' . e($u['username']) . '</div>'
             . '<a href="/compte"><span class="mi">' . icon('user', 18) . '</span>Mes infos</a><a href="/stats"><span class="mi">' . icon('stats', 18) . '</span>Stats</a>'
             . ($isAdmin ? '<a href="/admin"><span class="mi">' . icon('settings', 18) . '</span>Administration</a>' : '')
             . '<form method="post" action="/logout">' . csrf_field() . '<button><span class="mi">' . icon('logout', 18) . '</span>Se déconnecter</button></form></div></details></div>' : '') . '</header>'
         . ($u ? '<div class="gs" id="gs" hidden><input type="search" id="gs-q" placeholder="Bouteille, type, cocktail, ingrédient…" autocomplete="off" aria-label="Recherche globale"><div id="gs-res" class="gs-res"></div></div>' : '')
-        . ($nav ? '<nav class="nav' . ($guest ? ' two' : '') . '">' . $nav . '</nav>' : '')
-        . '<main>' . $leak . ($flash ? '<div class="alert">' . e($flash) . '</div>' : '') . $body . '</main>'
+        . ($nav ? '<nav class="nav' . ($guest ? ' two' : '') . '" aria-label="Menu principal">' . $nav . '</nav>' : '')
+        . '<main>' . $leak . ($flash ? '<div class="alert" role="status">' . e($flash) . '</div>' : '') . $body . '</main>'
         . '<footer class="foot"><a href="/changelog">Tchin v' . APP_VERSION . '</a></footer>'
         . '</body></html>';
     exit;
@@ -125,6 +126,19 @@ function level_ico(?int $l): string
     return '<span class="lvl-ico" title="Bouteille entamée : ' . $l . ' %"><i style="height:' . $l . '%"></i></span>';
 }
 
+
+/** SQL condition (table alias b): bottles to buy again. Shared by the "À sec" page and the inventory API.
+ * Empty, at the restock threshold or down to a last quarter; not disliked, and no usable twin (same name and family) in stock. */
+const TO_BUY_SQL = 'b.threshold >= 0
+    AND (b.liked IS NULL OR b.liked <> -1)
+    AND (b.qty <= b.threshold OR (b.qty = 1 AND b.level = 25))
+    AND NOT EXISTS (
+        SELECT 1 FROM bottles o
+        WHERE o.id <> b.id
+          AND LOWER(TRIM(o.name)) = LOWER(TRIM(b.name))
+          AND o.family <=> b.family
+          AND o.qty > 0
+          AND NOT (o.qty = 1 AND COALESCE(o.level, 100) = 25))';
 
 const AROMAS = ['Fruité', 'Agrumes', 'Fruits secs', 'Noix', 'Caramel', 'Vanille', 'Chocolat', 'Café', 'Épicé', 'Floral', 'Herbacé', 'Fumé', 'Boisé', 'Crémeux', 'Sucré', 'Sec'];
 

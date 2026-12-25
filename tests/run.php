@@ -166,14 +166,14 @@ $row = ['id' => '7', 'name' => 'Gin X', 'category' => 'Spiritueux', 'family' => 
     'description' => null, 'qty' => '1', 'threshold' => '0', 'level' => '25', 'opened_at' => '2026-01-02', 'price_paid' => '39.75',
     'saq_price' => '42.00', 'promo_price' => null, 'saq_dispo' => null, 'saq_checked_at' => null, 'saq_code' => '123', 'saq_rating' => '88',
     'saq_reviews' => '12', 'rating' => '5', 'liked' => '1', 'notes' => '', 'last_moved_at' => '2026-12-01 10:00:00', 'created_at' => '2025-01-01 10:00:00', 'image' => 'x.jpg', 'cup' => '000'];
-$b = api_bottle($row, false);
+$b = api_bottle($row, false, true);
 check('api_bottle types', $b['id'] === 7 && $b['qty'] === 1 && $b['price_paid'] === 39.75 && $b['saq_rating_pct'] === 88 && $b['liked'] === true);
 check('api_bottle taste tag', $b['taste_tag'] === 'Aromatique et rond');
 check('api_bottle empty fields left out', !array_key_exists('region', $b) && !array_key_exists('notes', $b) && !array_key_exists('subtype', $b));
 check('api_bottle no photo or barcode', !array_key_exists('image', $b) && !array_key_exists('cup', $b));
-check('api_bottle last opened bottle at 25% is to buy', $b['to_buy'] === true && $b['to_taste'] === false);
-check('api_bottle false flags kept', api_bottle(['qty' => '3', 'level' => null] + $row, false)['to_buy'] === false);
-check('api_bottle never restock', !array_key_exists('restock_at', api_bottle(['threshold' => '-1', 'qty' => '0'] + $row, false)));
+check('api_bottle flags', $b['to_buy'] === true && $b['to_taste'] === false);
+check('api_bottle false flags kept', api_bottle(['qty' => '3', 'level' => null] + $row, false, false)['to_buy'] === false);
+check('api_bottle never restock', !array_key_exists('restock_at', api_bottle(['threshold' => '-1', 'qty' => '0'] + $row, false, false)));
 
 echo "$cases cases, $failures failure(s)\n";
 exit($failures ? 1 : 0);

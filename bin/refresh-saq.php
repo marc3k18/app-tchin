@@ -16,7 +16,10 @@ $dry = in_array('--dry', $argv, true);
 if (!$dry && !in_array('--force', $argv, true)) {
     $due = (int)date('w') === (int)conf('saq_jour') && date('H:i') >= (string)conf('saq_heure');
     if (!$due || setting('saq_last_day') === date('Y-m-d')) exit;
-    setting('saq_last_day', date('Y-m-d'));
+    // The day is only marked as done at the end: a run that crashes is tried again 15 minutes later.
+    // The lock (released when the script ends) keeps a second run from starting while this one is still going.
+    if ((int)q('SELECT GET_LOCK("tchin_saq", 0)')->fetchColumn() !== 1) exit;
+    $markDone = true;
 }
 /** Write query, skipped in --dry mode. */
 function w(string $sql, array $args = []): void { global $dry; if (!$dry) q($sql, $args); }
@@ -30,6 +33,7 @@ foreach ($rows as $b) {
         if (!$p) { $errors[] = $b['name']; sleep(3); continue; }
         $img = $b['image'] ?: ($p['image_url'] && !$dry ? saq_save_photo($p['image_url'], $p['saq_code']) : null);
         $oldP = $b['saq_price'] !== null ? (float)$b['saq_price'] : null;
+        $p['saq_price'] ??= $oldP;   // page without a price: keep the last known one
         if ($oldP !== $p['saq_price'] || $b['saq_dispo'] !== $p['saq_dispo']) {
             $changes[] = [
                 'name' => $b['name'],
@@ -54,7 +58,7 @@ foreach ($rows as $b) {
         } elseif ($b['promo_price'] !== null) {
             w('UPDATE bottles SET promo_price = NULL WHERE id = ?', [$b['id']]);
         }
-        if ($last === null || $p['saq_price'] === null || abs($last - (float)$p['saq_price']) >= 0.005) w('INSERT INTO price_history (saq_code, d, price, dispo) VALUES (?, CURDATE(), ?, ?) ON DUPLICATE KEY UPDATE price = VALUES(price), dispo = VALUES(dispo)', [$b['saq_code'], $p['saq_price'], $p['saq_dispo']]);
+        if ($p['saq_price'] !== null && ($last === null || abs($last - (float)$p['saq_price']) >= 0.005)) w('INSERT INTO price_history (saq_code, d, price, dispo) VALUES (?, CURDATE(), ?, ?) ON DUPLICATE KEY UPDATE price = VALUES(price), dispo = VALUES(dispo)', [$b['saq_code'], $p['saq_price'], $p['saq_dispo']]);
         if ($p['rating'] !== null) w('UPDATE bottles SET saq_rating = ?, saq_reviews = ? WHERE id = ?', [$p['rating']['pct'], $p['rating']['n'], $b['id']]);
         $ok++;
     } catch (Throwable $ex) {
@@ -65,6 +69,7 @@ foreach ($rows as $b) {
 }
 w('INSERT INTO value_history SELECT CURDATE(), SUM((qty - 1 + COALESCE(level, 100) / 100) * COALESCE(saq_price, price_paid, 0)), SUM(qty * COALESCE(price_paid, saq_price, 0)) FROM bottles WHERE qty > 0 ON DUPLICATE KEY UPDATE saq_value = VALUES(saq_value), paid_value = VALUES(paid_value)');
 if (!$dry) setting('saq_last_run', json_encode(['at' => date('Y-m-d H:i'), 'ok' => $ok, 'promos' => $promoSent, 'total' => count($rows), 'changes' => $changes, 'errors' => $errors], JSON_UNESCAPED_UNICODE));
+if (!empty($markDone)) setting('saq_last_day', date('Y-m-d'));
 // Alert when the SAQ stops answering for a large share of the bottles
 if (conf('notif_alerte') && count($errors) > 0 && count($errors) >= ceil(count($rows) * (int)conf('alerte_pct') / 100)) {
     notify('⚠️ Tchin', count($errors) . ' bouteilles sans réponse de la SAQ. Le site a peut-être changé.', '/admin');

@@ -42,7 +42,7 @@ if ($path === '/') {
     $byFamily = in_array($show, ['stock', 'tout'], true);
     foreach ($rows as $b) $groups[$byFamily ? ($b['family'] ?: ($b['category'] ?: 'Autre')) : $filters[$show]][] = $b;
 
-    $h = '<div class="vt-head"><div><b>' . (int)$total['n'] . '</b> bouteilles</div>' . ($guest ? '' : '<div class="vt-val">' . money($total['v']) . '</div>') . '</div>'
+    $h = '<h1 class="sr">Mon bar</h1><div class="vt-head"><div><b>' . (int)$total['n'] . '</b> bouteilles</div>' . ($guest ? '' : '<div class="vt-val">' . money($total['v']) . '</div>') . '</div>'
         . '<div class="chips vt-chips">';
     $cnt = q('SELECT SUM(qty > 0) stock, SUM(qty > 0 AND rating IS NOT NULL) notes, SUM(qty > 0 AND level IS NOT NULL) entamees, SUM(promo_price IS NOT NULL) promo, COUNT(*) tout FROM bottles')->fetch();
     foreach ($filters as $k => $t) {
@@ -178,7 +178,7 @@ if ($path === '/ajouter') {
     $sq = trim(get_str('q'));
     if ($sq !== '' && !quota_ok($uid, 'saq', (int)conf('quota_saq'))) { flash('Doucement, réessaie dans quelques minutes.'); redirect('/ajouter'); }
     $found = $sq !== '' ? saq_search($sq, 12) : [];
-    $sh = '<section class="card"><h2>Chercher à la SAQ par nom</h2><form method="get" class="row"><input name="q" value="' . e($sq) . '" placeholder="comont rhum"><button class="btn small">Chercher</button></form>';
+    $sh = '<section class="card"><h2>Chercher à la SAQ par nom</h2><form method="get" class="row"><input name="q" aria-label="Nom à chercher à la SAQ" value="' . e($sq) . '" placeholder="comont rhum"><button class="btn small">Chercher</button></form>';
     if ($sq !== '' && !$found) $sh .= '<p class="muted">Aucun résultat.</p>';
     foreach ($found as $f) {
         $sh .= '<form method="post" class="result">' . csrf_field() . '<input type="hidden" name="mode" value="saq"><input type="hidden" name="lien" value="' . e($f['code']) . '">'
@@ -190,9 +190,9 @@ if ($path === '/ajouter') {
         . '<button type="button" class="btn" id="sc-start">' . icon('camera', 18) . ' Ouvrir la caméra</button><button type="button" class="btn ghost" id="sc-stop" hidden>✕ Fermer la caméra</button>'
         . '<div class="cam" id="sc-cam" hidden><video id="sc-video" playsinline muted></video><div class="aim"></div></div>'
         . '<p class="muted small" id="sc-status"></p><div id="sc-result"></div>'
-        . '<details><summary class="muted small">Entrer le code-barres à la main</summary><form id="sc-manual" class="row"><input id="sc-code" inputmode="numeric" placeholder="00628011553164"><button class="btn small">Chercher</button></form></details>'
+        . '<details><summary class="muted small">Entrer le code-barres à la main</summary><form id="sc-manual" class="row"><input id="sc-code" aria-label="Code-barres" inputmode="numeric" placeholder="00628011553164"><button class="btn small">Chercher</button></form></details>'
         . '</section>';
-    page('Ajouter', '<h1>Ajouter une bouteille</h1>' . ($err ? '<div class="alert warn">' . e($err) . '</div>' : '') . $scan
+    page('Ajouter', '<h1>Ajouter une bouteille</h1>' . ($err ? '<div class="alert warn" role="alert">' . e($err) . '</div>' : '') . $scan
         . '<section class="card"><h2>Lien ou code SAQ</h2>'
         . '<form method="post" class="addform">' . csrf_field() . '<input type="hidden" name="mode" value="saq">'
         . '<label>Colle le lien ou tape le code<input name="lien" value="' . e($val) . '" placeholder="https://www.saq.com/fr/15392692 ou 15392692" required></label>'
@@ -209,18 +209,7 @@ if ($path === '/ajouter') {
 
 /* ---------- Shopping list ---------- */
 if ($path === '/acheter') {
-    $rows = q('SELECT b.* FROM bottles b
-        WHERE b.threshold >= 0
-          AND (b.liked IS NULL OR b.liked <> -1)
-          AND (b.qty <= b.threshold OR (b.qty = 1 AND b.level = 25))
-          AND NOT EXISTS (
-            SELECT 1 FROM bottles o
-            WHERE o.id <> b.id
-              AND LOWER(TRIM(o.name)) = LOWER(TRIM(b.name))
-              AND o.family <=> b.family
-              AND o.qty > 0
-              AND NOT (o.qty = 1 AND COALESCE(o.level, 100) = 25))
-        ORDER BY (b.liked = 1) DESC, b.family, b.name')->fetchAll();
+    $rows = q('SELECT b.* FROM bottles b WHERE ' . TO_BUY_SQL . ' ORDER BY (b.liked = 1) DESC, b.family, b.name')->fetchAll();
     $h = '<h1>À sec</h1>';
     $promos = q('SELECT * FROM bottles WHERE promo_price IS NOT NULL ORDER BY (liked = 1) DESC, name')->fetchAll();
     if ($promos) {

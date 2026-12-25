@@ -1,6 +1,8 @@
 :root{--bg:#0f141b;--card:#171e28;--line:#283241;--text:#f3eef8;--muted:#9ba5b8;--accent:#a78bfa;--accent2:#fb923c;--violet:#8b5cf6;--btn:#7c3aed;--btn-on:#f3eefe;--grad:linear-gradient(100deg,#8b5cf6 0%,#ec4899 55%,#f97316 100%);--danger:#e5484d;--ok:#46a758;--r:14px;--violet-clair:#c4b5fd;--violet-fond:#2b2240;--violet-ligne:#3b2a5c;--violet-texte:#e9e2ff;--etoile:#fbbf24;--champ:#0c1117}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+/* Text for screen readers only */
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 html{color-scheme:dark}
 a{color:var(--accent)}
@@ -279,3 +281,6 @@ dialog.kitchen::backdrop{background:rgba(0,0,0,.6)}
 .cfg-mod{color:#a78bfa;font-size:.7rem}
 .cfg-reset{display:flex;align-items:center;gap:6px;margin:6px 0 0;font-size:.8rem}.cfg-reset input{width:auto;margin:0}
 .cfg .onlystock{margin:0}
+
+/* Very small phones (320 px) */
+@media(max-width:340px){.top{padding-inline:10px}.fx-hero{padding:12px;gap:10px}.fx-id .rate-stars button{min-width:32px;padding-inline:1px}}

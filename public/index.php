@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/* ================= Health check (/sante, used by Uptime Kuma) =================
+/* ================= Health check (/sante, polled by the monitoring server) =================
  * Before anything else: no session, no cookie. Loading bootstrap.php already
  * reads the database, so it sits inside the try to answer 503 when MariaDB is down. */
 if ((rtrim((string)parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/') ?: '/') === '/sante') {
